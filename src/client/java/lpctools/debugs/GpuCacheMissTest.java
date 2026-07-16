@@ -11,8 +11,8 @@ import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ArrayOptionListConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BooleanHotkeyThirdListConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.UniqueIntegerConfig;
+import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
 import lpctools.util.RenderUtils;
-import net.minecraft.client.renderer.RenderPipelines;
 import org.jetbrains.annotations.Contract;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -138,7 +138,7 @@ public class GpuCacheMissTest {
 	};
 	private static final int indexPerShape = shapeBaseIndexes.length;
 	private static class RenderInstance implements AutoCloseable, Registries.WorldLastRender {
-		static final RenderPipeline renderPipeline = RenderPipelines.DEBUG_QUADS;
+		static final RenderPipeline renderPipeline = LPCRenderPipelines.positionColorPipeline(false, false);
 		final GpuBuffer vertexBuffer, indexBuffer;
 		final VertexFormat.IndexType indexType;
 		final int shapeCount;
@@ -215,16 +215,13 @@ public class GpuCacheMissTest {
 			GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
 				.writeTransform(new Matrix4f(RenderSystem.getModelViewMatrix()).translate(context.camera().position().toVector3f().mul(-1)),
 					new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-			GpuBufferSlice projection = RenderSystem.getProjectionMatrixBuffer();
 			try(RenderPass renderPass = RenderSystem.getDevice()
 				.createCommandEncoder()
 				.createRenderPass(() -> "LPCTools Vertex Cache Miss Test",
 					colorAttachmentView, OptionalInt.empty(), depthAttachmentView, OptionalDouble.empty())){
+				RenderSystem.bindDefaultUniforms(renderPass);
 				renderPass.setPipeline(renderPipeline);
 				renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-				if (projection != null) {
-					renderPass.setUniform("Projection", projection);
-				}
 				renderPass.setVertexBuffer(0, vertexBuffer);
 				renderPass.setIndexBuffer(indexBuffer, indexType);
 				renderPass.drawIndexed(0, 0, shapeCount * indexPerShape, 1);
