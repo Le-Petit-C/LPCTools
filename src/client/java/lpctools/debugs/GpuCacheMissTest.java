@@ -213,7 +213,7 @@ public class GpuCacheMissTest {
 			GpuTextureView colorAttachmentView = RenderUtils.colorAttachmentViewOrDef(fb);
 			GpuTextureView depthAttachmentView = fb.useDepth ? fb.getDepthTextureView() : null;
 			GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
-				.writeTransform(new Matrix4f(RenderSystem.getModelViewMatrix()).translate(context.camera().position().toVector3f().mul(-1)),
+				.writeTransform(new Matrix4f(RenderSystem.getModelViewMatrix()).translate(context.camera().pos.toVector3f().mul(-1)),
 					new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
 			try(RenderPass renderPass = RenderSystem.getDevice()
 				.createCommandEncoder()

@@ -2,7 +2,6 @@ package lpctools.mixin.client.events;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import lpctools.lpcfymasaapi.render.RenderEventHandler;
-import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -44,7 +43,6 @@ public abstract class MixinWorldRenderer
 											@Local(name = "cullFrustum") Frustum cullFrustum,
 											@Local(name = "frame") FrameGraphBuilder frame)
 	{
-		Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-		RenderEventHandler.runRenderWorldPreMain(new Matrix4f(), cameraState.projectionMatrix, this.minecraft, frame, this.targets, cullFrustum, camera, this.renderBuffers, profiler);
+		RenderEventHandler.runRenderWorldPreMain(new Matrix4f(), minecraft, frame, this.targets, cullFrustum, cameraState, this.renderBuffers, profiler);
 	}
 }
