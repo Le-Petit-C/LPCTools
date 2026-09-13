@@ -56,7 +56,6 @@ public class GenericConfigs {
     @SuppressWarnings("unused")
     public static final ButtonConfig clearLPCToolsCache = addButtonConfig("clearLPCToolsCache", (b, m)->CachedSupplier.clearAllCache());
     public static final IntegerConfig updateLimitPerFrame = addIntegerConfig("updateLimitPerFrame", 8192);
-    public static final UniqueDoubleConfig zFightBias = addConfigEx(l->new UniqueDoubleConfig(l, "zFightBias", 1.0 / (1 << 18), 1.0 / (1 << 30), 1, GenericConfigs::zFightBiasCallback)).logMode();
     public static final UniqueIntegerConfig maxCommandLength = addConfigEx(l->new UniqueIntegerConfig(l, "maxCommandLength", 32767, 0, Integer.MAX_VALUE, null));
     static {threadCountConfig.onValueChanged();}
     static {addConfig(OperationSpeedLimit.limitOperationSpeed);}
@@ -83,8 +82,5 @@ public class GenericConfigs {
         ThreadPoolExecutor oldPool = threadPool;
         threadPool = newPool;
         if(oldPool != null) oldPool.close();
-    }
-    private static void zFightBiasCallback() {
-        GenericUtils.zFightBias = (float)zFightBias.getDoubleValue();
     }
 }

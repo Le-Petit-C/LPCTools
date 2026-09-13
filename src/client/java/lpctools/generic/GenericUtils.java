@@ -4,10 +4,13 @@ import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.MutableAABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,10 +26,7 @@ import static lpctools.generic.GenericConfigs.*;
 import static lpctools.generic.GenericData.*;
 import static lpctools.util.DataUtils.*;
 
-@SuppressWarnings("unused")
 public class GenericUtils {
-    static float zFightBias = (float)GenericConfigs.zFightBias.getDoubleValue();
-    public static float zFightBias(){ return zFightBias; }
     public static class MobSpawnTest {
         private final MutableAABB entityAABB = new MutableAABB();
         private final MutableAABB blockAABBPartCache = new MutableAABB();
@@ -68,66 +68,29 @@ public class GenericUtils {
         if(steppedBlock.isSolidRender()) return true;
         return steppedBlock.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP, SupportType.FULL);
     }
-    
-    private static void asyncTest(CompletableFuture<?> future){
-        if(!showExecuteTime.getAsBoolean()) return;
-        synchronized (synchronizeRunnableCountObject){
-            if(runnableCount++ == 0){
-                executeStartMillis = System.currentTimeMillis();
-            }
-        }
-        future.whenComplete((result, e)->{
-            boolean notifyPlayer;
-            synchronized (synchronizeRunnableCountObject){
-                notifyPlayer = (--runnableCount == 0);
-            }
+
+    @Contract("_->param1")
+    private static <T> CompletableFuture<T> asyncTest(CompletableFuture<T> future){
+        if(!showExecuteTime.getAsBoolean()) return future;
+        if(runnableCount.getAndAdd(1) == 0)
+            executeStartMillis = System.currentTimeMillis();
+        future.whenComplete((_, _)->{
+            boolean notifyPlayer = runnableCount.getAndAdd(-1) == 0;
             if(notifyPlayer) clientMessage("Task done. Took "
                 + (System.currentTimeMillis() - executeStartMillis)
                 + " millis.", false);
         });
+        return future;
     }
-    
-    public static CompletableFuture<Void> runAsync(Runnable runnable){
-        CompletableFuture<Void> ret;
-        if(useIndependentThreadPool.getBooleanValue())
-            ret = CompletableFuture.runAsync(runnable, threadPool);
-        else ret = CompletableFuture.runAsync(runnable);
-        asyncTest(ret);
-        return ret;
+
+    public static Executor getExecutor() { return useIndependentThreadPool.getBooleanValue() ? threadPool : CompletableFuture.completedFuture(null).defaultExecutor(); }
+    public static CompletableFuture<Void> runAsync(Runnable runnable) {
+        return asyncTest(CompletableFuture.runAsync(runnable, getExecutor()));
     }
     public static <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier){
-        CompletableFuture<T> ret;
-        if(useIndependentThreadPool.getBooleanValue())
-            ret = CompletableFuture.supplyAsync(supplier, threadPool);
-        else ret = CompletableFuture.supplyAsync(supplier);
-        asyncTest(ret);
-        return ret;
+        return asyncTest(CompletableFuture.supplyAsync(supplier, getExecutor()));
     }
-    public static CompletableFuture<Void> runAsync(Runnable runnable, double priority){
-        CompletableFuture<Void> ret;
-        if(useIndependentThreadPool.getBooleanValue()){
-            ret = new CompletableFuture<>();
-            threadPool.execute(()->{
-                runnable.run();
-                ret.complete(null);
-                }, priority);
-        }
-        else ret = CompletableFuture.runAsync(runnable);//不用自定义线程池时不支持优先级
-        asyncTest(ret);
-        return ret;
-    }
-    public static <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier, double priority){
-        CompletableFuture<T> ret;
-        if(useIndependentThreadPool.getBooleanValue()){
-            ret = new CompletableFuture<>();
-            threadPool.execute(()->ret.complete(supplier.get()), priority);
-        }
-        else ret = CompletableFuture.supplyAsync(supplier);//不用自定义线程池时不支持优先级
-        asyncTest(ret);
-        return ret;
-    }
-    
-    private static final Object synchronizeRunnableCountObject = new Object();
-    private static int runnableCount;
+
+    private static final AtomicInteger runnableCount = new AtomicInteger();
     private static long executeStartMillis;
 }
