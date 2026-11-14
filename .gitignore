@@ -50,3 +50,5 @@ replay_*.log
 /helpfulFiles/
 /remappedSrc/
 /docs/
+/temp/
+/src/test/java/lpctools/ignore/
