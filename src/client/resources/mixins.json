@@ -48,6 +48,7 @@
     "accessors.MultiPlayerGameModeAccessor",
     "debug.ConnectionMixin",
     "events.AbstractContainerMenuMixin",
+    "events.ClientboundLevelChunkWithLightPacketMixin",
     "events.ClientPacketListenerMixin",
     "events.WorldChunkMixin",
     "MASAMixins.ButtonGenericMixin",

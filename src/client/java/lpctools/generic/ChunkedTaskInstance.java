@@ -5,6 +5,7 @@ import lpctools.lpcfymasaapi.Registries;
 import lpctools.util.Packed;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.mutable.MutableDouble;
 
@@ -57,10 +58,26 @@ public class ChunkedTaskInstance implements AutoCloseable {
 	
 	public ChunkedTaskInstance() { this(0); }
 	public ChunkedTaskInstance(double priority) { negPriority = -priority; }
+
+	public void scheduleTask(ChunkPos pos, Consumer<DelayedCallback> delayedTask) {
+		scheduleTask(Packed.packChunkPos(pos), delayedTask);
+	}
+
+	public void scheduleTask(int x, int z, Consumer<DelayedCallback> delayedTask) {
+		scheduleTask(Packed.packChunkPos(x, z), delayedTask);
+	}
 	
 	public void scheduleTask(long packedChunkPos, Consumer<DelayedCallback> delayedTask) {
 		delayedTasks.put(packedChunkPos, new DelayedTask(this, packedChunkPos, new MutableDouble(), delayedTask));
 		HelperClass.instance.schedule(this);
+	}
+
+	public void cancelTask(int x, int z) { cancelTask(Packed.packChunkPos(x, z)); }
+
+	public void cancelTask(long packedChunkPos) {
+		RunningTask task = runningTasks.remove(packedChunkPos);
+		if(task != null) task.task.cancel(true);
+		delayedTasks.remove(packedChunkPos);
 	}
 	
 	public void clearTasks() {
