@@ -49,9 +49,9 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
 
     @Override public void onChunkLoad(@NonNull ClientLevel level, @NonNull LevelChunk chunk) {
         FFChunkData data = chunkData.get(chunk.getPos());
-        if(data == null) scheduleUpdateChunk(chunk);
-        else applyChunkData(data, chunk);
-    }
+        if (data != null) applyChunkData(data, chunk);
+        scheduleUpdateChunk(chunk);
+	}
 
     @Override public void onChunkUnload(@NonNull ClientLevel level, @NonNull LevelChunk chunk) {
         ChunkPos pos = chunk.getPos();
