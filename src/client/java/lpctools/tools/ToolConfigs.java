@@ -35,7 +35,6 @@ public class ToolConfigs {
         toolConfigs.addConfigs(
             closeAll,
             FillingAssistant.FAConfig,
-            FakeFill.FFConfig,
             LiquidCleaner.LCConfig,
             SlightXRay.SXConfig,
             AutoGrindstone.AGConfig,
@@ -52,7 +51,8 @@ public class ToolConfigs {
 			LitematicaMaterial.LMConfig,
 			TradeReroller.TRConfig,
 			SignFractionHelper.SFConfig,
-			ElytraBounce.EBConfig
+			ElytraBounce.EBConfig,
+			FakeFill.FFConfig
         );
     }
 }
