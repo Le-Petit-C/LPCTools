@@ -193,7 +193,7 @@
 	"lpctools.configs.tools.LC.liquidSourceOnly.name": "仅流体源",
 	"lpctools.configs.tools.LC.liquidSourceOnly.comment": "开启后会仅填充替换流体源而不理会由流体源流出的流体方块",
 	"lpctools.configs.tools.FF.name": "假空气填充",
-	"lpctools.configs.tools.FF.comment": "在客户端用完整固体方块填充封闭的、不含方块实体的空气连通块。\n这样能剔除不可见的面，也能抵消服务端反矿透发来的假空气。\n只会填充完全被固体方块包围且不跨越区块边界的空气连通块。",
+	"lpctools.configs.tools.FF.comment": "在客户端用完整固体方块填充封闭的非固体连通块，同时保留方块实体位置作为连通格。\n这样能剔除不可见的面，也能抵消服务端反矿透发来的假空气。\n实体眼部、方块更新和跨区块边界会重新打开对应区域，避免把真实实体或变化埋进填充方块。\n默认只有生物实体会触发暴露，恼鬼默认在不暴露列表中。",
 	"lpctools.configs.tools.FF.fillerBlock.name": "填充方块",
 	"lpctools.configs.tools.FF.fillerBlock.comment": "用于填充封闭空气连通块的完整不透明固体方块",
 	"lpctools.configs.tools.FF.noExposeEntityList.name": "不暴露实体列表",

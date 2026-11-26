@@ -192,7 +192,7 @@
 	"lpctools.configs.tools.LC.liquidSourceOnly.name": "Liquid Source Only",
 	"lpctools.configs.tools.LC.liquidSourceOnly.comment": "When enabled, only fluid source blocks will be filled/replaced, ignoring flowing fluid blocks that originate from the source.",
 	"lpctools.configs.tools.FF.name": "Fake Air Fill",
-	"lpctools.configs.tools.FF.comment": "Client-side fills sealed air pockets that contain no block entities with a solid filler block.\nThis culls hidden faces and can neutralize fake air sent by server anti-xray.\nOnly air components fully enclosed by solid blocks inside one chunk are filled.",
+	"lpctools.configs.tools.FF.comment": "Client-side fills sealed non-solid pockets with a full solid filler block, keeping block-entity positions as connectors.\nThis culls hidden faces and can neutralize fake air sent by server anti-xray.\nEntity eye positions, block updates and chunk borders can reopen hidden areas so real entities and changes are not buried.\nBy default only living entities trigger exposure; Vex is in the no-expose list.",
 	"lpctools.configs.tools.FF.fillerBlock.name": "Filler Block",
 	"lpctools.configs.tools.FF.fillerBlock.comment": "The full solid block used to fill sealed air pockets",
 	"lpctools.configs.tools.FF.noExposeEntityList.name": "No-Expose Entity List",
