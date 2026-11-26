@@ -1,9 +1,14 @@
 package lpctools.tools.fakeFill;
 
+import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockConfig;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.EntityTypeListConfig;
 import lpctools.tools.ToolUtils;
 import lpctools.tools.ToolWithRunnerConfig;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Blocks;
+
+import java.util.List;
 
 import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
 
@@ -24,6 +29,9 @@ public class FakeFill {
 
     public static final BlockConfig fillerBlock = addConfig(
         new BlockConfig(FFConfig, "fillerBlock", Blocks.STONE, FakeFill::onFillerChanged));
+    public static final BooleanConfig exposeOnlyLivingEntities = addBooleanConfig("exposeOnlyLivingEntities", true);
+    public static final EntityTypeListConfig noExposeEntityList = addConfig(
+        new EntityTypeListConfig(FFConfig, "noExposeEntityList", List.of(EntityTypes.VEX), null));
 
     static {listStack.pop();}
 

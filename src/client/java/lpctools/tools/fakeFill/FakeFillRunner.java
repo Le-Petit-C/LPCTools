@@ -4,27 +4,34 @@ import it.unimi.dsi.fastutil.ints.*;
 import lpctools.generic.ChunkedTaskInstance;
 import lpctools.generic.UpdateCounter;
 import lpctools.lpcfymasaapi.Registries;
+import lpctools.mixin.client.accessors.LevelAccessor;
 import lpctools.mixinInterfaces.BeforeClientboundLevelChunkWithLightPacketHandle;
 import lpctools.tools.ToolUtils;
+import lpctools.util.AlgorithmUtils;
 import lpctools.util.DataUtils;
 import lpctools.util.Packed;
 import lpctools.util.data.minecraft.*;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
@@ -32,7 +39,8 @@ import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 
 public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState, ClientChunkEvents.Load, ClientChunkEvents.Unload,
-    BeforeClientboundLevelChunkWithLightPacketHandle, ClientLevelEvents.AfterClientLevelChange, ToolUtils.ToolRunner, QuietAutoCloseable {
+    BeforeClientboundLevelChunkWithLightPacketHandle, ClientLevelEvents.AfterClientLevelChange, ClientTickEvents.EndTick,
+    ClientEntityEvents.Load, ToolUtils.ToolRunner, QuietAutoCloseable {
 
     @Override public void onClientWorldChunkSetBlockState(LevelChunk chunk, BlockPos pos,
                                                           @Nullable BlockState lastState,
@@ -42,38 +50,38 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         boolean previousSolid = lastState != null && lastState.isSolidRender();
         boolean currentSolid = newState != null && newState.isSolidRender();
         int packed = Packed.packChunkLocal(pos);
-        addPending(chunk, (data, _) -> data.hiddenState.remove(packed));
+        FFChunkData data = chunkData.get(chunk.getPos());
+        if(data == null) {
+            onChunkLoad(chunk);
+            return;
+        }
+        addPending(data, (d, _) -> d.hiddenState.remove(packed));
         if(!currentSolid || !previousSolid) {
             interface RemoveOrAdd {void apply(ChunkLocalOpenHashSet instance, int x, int y, int z);}
             RemoveOrAdd operation = currentSolid ? ChunkLocalOpenHashSet::remove : ChunkLocalOpenHashSet::add;
-            addPending(chunk, (data, _) -> {
+            addPending(data, (d, _) -> {
                 int x = Packed.unpackChunkLocalX(packed), z = Packed.unpackChunkLocalZ(packed);
                 boolean onEdge = x == 0 || x == 15 || z == 0 || z == 15;
                 if(onEdge) {
                     int y = Packed.unpackChunkLocalY(packed);
-                    synchronized (data.nearbyPending) {
-                        if(x == 0) operation.apply(data.nearbyPending.getByDirection(Direction.WEST), 15, y, z);
-                        if(x == 15) operation.apply(data.nearbyPending.getByDirection(Direction.EAST), 0, y, z);
-                        if(z == 0) operation.apply(data.nearbyPending.getByDirection(Direction.NORTH), x, y, 15);
-                        if(z == 15) operation.apply(data.nearbyPending.getByDirection(Direction.SOUTH), x, y, 0);
+                    synchronized (d.nearbyPending) {
+                        if(x == 0) operation.apply(d.nearbyPending.getByDirection(Direction.WEST), 15, y, z);
+                        if(x == 15) operation.apply(d.nearbyPending.getByDirection(Direction.EAST), 0, y, z);
+                        if(z == 0) operation.apply(d.nearbyPending.getByDirection(Direction.NORTH), x, y, 15);
+                        if(z == 15) operation.apply(d.nearbyPending.getByDirection(Direction.SOUTH), x, y, 0);
                     }
                 }
             });
         }
         if (!currentSolid) {
+            int minY = chunk.getMinY(), maxY = chunk.getMaxY();
             BlockPos.MutableBlockPos tempPos = new BlockPos.MutableBlockPos();
-            ChunkSource chunkSource = chunk.getLevel().getChunkSource();
             for(Direction d : Direction.values()) {
                 tempPos.set(pos).move(d);
                 int y = tempPos.getY();
-                if(y > chunk.getMaxY() || y < chunk.getMinY()) continue;
-                LevelChunk targetChunk = chunkSource.getChunk(
-                    Packed.getSectionCoord(tempPos.getX()),
-                    Packed.getSectionCoord(tempPos.getZ()),
-                    false
-                );
-				if (targetChunk != null) addPending(targetChunk, PendedChanges.notifyUpdate(Packed.packChunkLocal(tempPos)));
-			}
+                if(y > minY || y < maxY) continue;
+                addPendingUpdate(tempPos);
+            }
         }
     }
 
@@ -100,18 +108,29 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         }
     }
 
-    @Override public void afterLevelChange(@NonNull Minecraft client, @NonNull ClientLevel level) {
-        taskInstance.clearTasks();
-        chunkData.clear();
-        setYRange(level);
+    @Override public void onLoad(@NonNull Entity entity, @NonNull ClientLevel level) {
+        entitiesPendingCheck.add(new EntityTimeEntry(entity));
+    }
+
+    @Override public void onEndTick(@NonNull Minecraft client) {
+        AlgorithmUtils.fastRemove(entitiesPendingCheck, this::exposeEntityEyePos);
     }
 
     @Override public void registerAll(boolean b) {
         Registries.CLIENT_WORLD_CHUNK_SET_BLOCK_STATE.register(this, b);
         Registries.CLIENT_CHUNK_LOAD.register(this, b);
         Registries.CLIENT_CHUNK_UNLOAD.register(this, b);
-        Registries.AFTER_CLIENT_LEVEL_CHANGE.register(this, b);
         Registries.BEFORE_CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT_PACKET_HANDLE.register(this, b);
+        Registries.CLIENT_ENTITY_LOAD.register(this, b);
+        Registries.END_CLIENT_TICK.register(this, b);
+        Registries.AFTER_CLIENT_LEVEL_CHANGE.register(this, b);
+    }
+
+    @Override public void afterLevelChange(@NonNull Minecraft client, @NonNull ClientLevel level) {
+        taskInstance.clearTasks();
+        chunkData.clear();
+        entitiesPendingCheck.clear();
+        setYRange(level);
     }
 
     @Override public void close() {
@@ -120,6 +139,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         taskInstance.clearAndWaitTasks();
         ClientLevel level = Minecraft.getInstance().level;
         if(level != null) restoreChunks();
+        entitiesPendingCheck.clear();
     }
 
     FakeFillRunner() {
@@ -131,6 +151,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
 
     private final ChunkPosOpenHashMap<FFChunkData> chunkData = new ChunkPosOpenHashMap<>();
     private final BlockState fillState = FakeFill.fillerBlock.getBlock().defaultBlockState();
+    private final ArrayList<EntityTimeEntry> entitiesPendingCheck = new ArrayList<>();
     private int skipSetBlockStateCheck = 0;
     private volatile boolean closed = false;
     private int bottomY, topY;
@@ -208,11 +229,9 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         if(result.data.pendedChanges != null) scheduleUpdate(data);
     }
 
-    private void addPending(LevelChunk chunk, PendedChanges changes) {
-        FFChunkData data = chunkData.get(chunk.getPos());
-        if(data == null) return;
+    private void addPending(FFChunkData data, PendedChanges changes) {
         data.addPendedChanges(changes);
-        scheduleUpdate(chunk);
+        scheduleUpdate(data);
     }
 
     private void addPendingUpdate(FFChunkData data, IntCollection poses) {
@@ -225,6 +244,20 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         FFChunkData data = chunkData.get(x, z);
         if(data == null) return;
         addPendingUpdate(data, poses);
+    }
+
+    private boolean addPendingUpdate(int x, int z, BlockPos pos) {
+        FFChunkData data = chunkData.get(x, z);
+        if(data == null) return false;
+        data.addPendedChanges(PendedChanges.notifyUpdate(Packed.packChunkLocal(pos)));
+        scheduleUpdate(data);
+        return true;
+    }
+
+    private boolean addPendingUpdate(BlockPos pos) {
+        int x = Packed.getSectionCoord(pos.getX());
+        int z = Packed.getSectionCoord(pos.getZ());
+        return addPendingUpdate(x, z, pos);
     }
 
     private void onChunkLoad(@NonNull LevelChunk chunk) {
@@ -258,16 +291,6 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
                 if(t != null) chunkData.remove(snapshot.x, snapshot.z);
                 further.run();
             });
-    }
-
-    private void scheduleUpdate(LevelChunk chunk) {
-        ChunkPos pos = chunk.getPos();
-        scheduleUpdate(pos.x(), pos.z());
-    }
-
-    private void scheduleUpdate(int x, int z) {
-        FFChunkData data = chunkData.get(x, z);
-        if(data != null) scheduleUpdate(data);
     }
 
     private void scheduleUpdate(FFChunkData data) {
@@ -333,29 +356,25 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         };
     }
 
-    static class NearbyTaken { boolean[] taken = new boolean[4]; }
-
-	// 异步更新任务认为相邻区块中需要更新的位置，字段名命名方式为negative/positive+x/z
-	static class NearbyPending {
-		private final ChunkLocalOpenHashSet[] pending = new ChunkLocalOpenHashSet[4];
-
-        NearbyPending() {
-            for(int i = 0; i < 4; ++i)
-                pending[i] = new ChunkLocalOpenHashSet();
-        }
-
-        ChunkLocalOpenHashSet getByDirection(Direction direction) {
-            return pending[directionIndex(direction)];
-        }
-
-        void copyTaken(NearbyTaken taken) {
-            for(int i = 0; i < 4; ++i) {
-                if(!taken.taken[i]) continue;
-                pending[i] = new ChunkLocalOpenHashSet(pending[i]);
-                taken.taken[i] = false;
+    private boolean exposeEntityEyePos(EntityTimeEntry entry) {
+        if(entry.entity.isRemoved()) return true;
+        if(entry.entity.level() != Minecraft.getInstance().level) return true;
+        if(FakeFill.noExposeEntityList.contains(entry.entity.getType())) return true;
+		if (entry.entity instanceof LivingEntity livingEntity) {
+            if(livingEntity instanceof Player player && player.gameMode() == GameType.SPECTATOR) return true;
+            if(livingEntity.hurtTime > 0) {
+                entry.t = 0;
+                return false;
             }
-        }
-	}
+            else if(++entry.t < 20) return false;
+		} else {
+			if (FakeFill.exposeOnlyLivingEntities.getBooleanValue()) return true;
+		}
+        Vec3 eyePos = entry.entity.getEyePosition();
+        BlockPos blockPos = BlockPos.containing(eyePos);
+        if(!chunkData.containsKey(Packed.getSectionCoord(blockPos.getX()), Packed.getSectionCoord(blockPos.getZ()))) return false;
+        return addPendingUpdate(blockPos);
+    }
 
     private void setYRange(ClientLevel level) {
         bottomY = level.getMinY();
@@ -364,6 +383,8 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
 
     private void init(ClientLevel level) {
         setYRange(level);
+        for(Entity entity : ((LevelAccessor)level).invokeGetEntities().getAll())
+            entitiesPendingCheck.add(new EntityTimeEntry(entity));
         for(LevelChunk chunk : DataUtils.loadedChunks(level)) onChunkLoad(chunk);
     }
 
@@ -459,6 +480,30 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         }
     }
 
+    static class NearbyTaken { boolean[] taken = new boolean[4]; }
+
+    // 异步更新任务认为相邻区块中需要更新的位置，字段名命名方式为negative/positive+x/z
+    static class NearbyPending {
+        private final ChunkLocalOpenHashSet[] pending = new ChunkLocalOpenHashSet[4];
+
+        NearbyPending() {
+            for(int i = 0; i < 4; ++i)
+                pending[i] = new ChunkLocalOpenHashSet();
+        }
+
+        ChunkLocalOpenHashSet getByDirection(Direction direction) {
+            return pending[directionIndex(direction)];
+        }
+
+        void copyTaken(NearbyTaken taken) {
+            for(int i = 0; i < 4; ++i) {
+                if(!taken.taken[i]) continue;
+                pending[i] = new ChunkLocalOpenHashSet(pending[i]);
+                taken.taken[i] = false;
+            }
+        }
+    }
+
     // 异步更新任务的结果，包括当前区块需要恢复的方块和相邻区块需要检测打开的方块坐标
     private record ChunkUpdateResult(FFChunkData data,NearbyPending nearbyPending, ChunkLocalOpenHashMap<BlockState> restorePoses) {
         ChunkUpdateResult(FFChunkData data) { this(data, new NearbyPending(), new ChunkLocalOpenHashMap<>()); }
@@ -472,6 +517,15 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
             ChunkPos pos = chunk.getPos();
             return new ChunkSnapshot(pos.x(), pos.z(), sections);
         }
+    }
+
+    private static class EntityTimeEntry {
+        final Entity entity;
+        int t = 0;
+
+		private EntityTimeEntry(Entity entity) {
+			this.entity = entity;
+		}
     }
 
     private static class FFChunkData {
