@@ -2,6 +2,7 @@ package lpctools.util;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.ChunkPos;
 import org.joml.Vector3i;
 
@@ -12,7 +13,7 @@ public interface Packed {
 	static int getBlockCoord(int coord) { return net.minecraft.core.SectionPos.sectionToBlockCoord(coord); }
 
 	static int packChunkLocal(int x, int y, int z) { return (x & 15) | (y << 8 >>> 4) | (z << 28); }
-	static int packChunkLocal(BlockPos blockPos) { return packChunkLocal(blockPos.getX(), blockPos.getY(), blockPos.getZ()); }
+	static int packChunkLocal(Vec3i blockPos) { return packChunkLocal(blockPos.getX(), blockPos.getY(), blockPos.getZ()); }
 	static int unpackChunkLocalX(int packed) { return packed & 15; }
 	static int unpackChunkLocalY(int packed) { return packed << 4 >> 8; }
 	static int unpackChunkLocalZ(int packed) { return packed >>> 28; }
