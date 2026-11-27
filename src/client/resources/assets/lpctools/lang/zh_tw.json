@@ -705,6 +705,8 @@
 	"lpctools.configs.debugs.threeBody.gridColor.comment": "投影面網格的顏色",
 	"lpctools.configs.debugs.renderDebugShapes.name": "渲染測試形狀",
 	"lpctools.configs.debugs.renderDebugShapes.comment": "渲染一些測試形狀",
+	"lpctools.configs.debugs.displayComponentsSpecial.name": "顯示訊息元件特殊事件",
+	"lpctools.configs.debugs.displayComponentsSpecial.comment": "逐段顯示收到的訊息元件，並列出其中的點擊事件與懸停事件\n用於排查訊息實際攜帶的 clickEvent / hoverEvent",
 	"lpctools.configs.debugs.displayPacketNames.name": "顯示封包名稱",
 	"lpctools.configs.debugs.displayPacketNames.comment": "在聊天欄中顯示發出的封包名稱",
 	"lpctools.configs.debugs.displayPacketNames.ignoredPacketNames.name": "忽略的封包",

@@ -56,6 +56,7 @@ public class DataUtils {
             return new String(stream.readAllBytes());
         } catch (IOException ignored) { return null; }
     }
+    // TODO: move this method?
     public static void clientMessage(String message, boolean overlay) { clientMessage(Component.nullToEmpty(message), overlay); }
     public static void clientMessage(Component message, boolean overlay) {
         ChatListener chatListener = Minecraft.getInstance().gui.chatListener();

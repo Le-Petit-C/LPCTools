@@ -703,6 +703,8 @@
 	"lpctools.configs.debugs.threeBody.gridColor.comment": "Color of the projection plane grid",
 	"lpctools.configs.debugs.renderDebugShapes.name": "Render Test Shapes",
 	"lpctools.configs.debugs.renderDebugShapes.comment": "Renders some test shapes",
+	"lpctools.configs.debugs.displayComponentsSpecial.name": "Display Message Component Special Events",
+	"lpctools.configs.debugs.displayComponentsSpecial.comment": "Shows each part of received message components and lists its click event and hover event\nUseful for checking which clickEvent / hoverEvent a message actually carries",
 	"lpctools.configs.debugs.displayPacketNames.name": "Display Packet Names",
 	"lpctools.configs.debugs.displayPacketNames.comment": "Display outgoing packet names in chat",
 	"lpctools.configs.debugs.displayPacketNames.ignoredPacketNames.name": "Ignored Packets",

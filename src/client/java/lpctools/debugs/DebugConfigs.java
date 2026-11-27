@@ -52,6 +52,7 @@ public class DebugConfigs {
     );
     public static final MutableConfig<ILPCUniqueConfigBase> MUTABLE_CONFIG_TEST = booleanHotkeyThirdListTest.addConfig(new MutableConfig<>(booleanHotkeyThirdListTest, "mutable", booleanHotkeyThirdListTest.getFullTranslationKey() + ".mutable", configSuppliers, null));
     public static final BooleanHotkeyThirdListConfig renderDebugShapes = addConfig(ToolUtils.configBuilder("renderDebugShapes").withParent(debugs).withToolRunner(DebugShapes::new).build());
+    public static final BooleanHotkeyThirdListConfig displayComponentsSpecial = addConfig(ToolUtils.configBuilder("displayComponentsSpecial").withParent(debugs).withToolRunner(DisplayComponentSpecial::new).build());
     private static ImmutableMap<String, BiFunction<MutableConfig<ILPCUniqueConfigBase>, String, ILPCUniqueConfigBase>> getConfigSuppliers(){return configSuppliers;}
     static {Registries.ON_SCREEN_CHANGED.register(newScreen -> buttonConfigTest.buttonName = null);}
     static {addConfig(TimeTest.timeTest);}
