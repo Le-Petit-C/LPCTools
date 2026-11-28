@@ -91,7 +91,6 @@ public class ChunkedTaskInstance implements AutoCloseable {
 	public void clearAndWaitTasks() {
 		ArrayList<CompletableFuture<?>> running = null;
 		for (var task : runningTasks.values()) {
-			task.task.cancel(true);
 			if(running == null) running = new ArrayList<>();
 			running.add(task.task);
 			task.marker.completeExceptionally(new CancellationException("Cancelled for task clear"));
