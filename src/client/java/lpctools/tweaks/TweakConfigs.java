@@ -23,7 +23,8 @@ public class TweakConfigs {
             PlayerCrosshairFilter.passThroughBlocks,
             NoteBlockSignTweaks.noteBlockTweaks,
             NoteBlockSignTweaks.disablePitchClamp,
-            RayCastTeleport.rayCastTeleport
+            RayCastTeleport.rayCastTeleport,
+            FreeAFK.freeAFK
         );
     }
 }

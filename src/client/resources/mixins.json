@@ -75,6 +75,8 @@
     "TweakerooMixin.ConfigsMixin",
     "tweaks.blockMiningCooldownTweaks.MultiPlayerGameModeMixin",
     "tweaks.blockReplaceHotkey.BlockItemMixin",
+    "tweaks.freeAFK.MouseHandlerMixin",
+    "tweaks.freeAFK.SDLEventHandlerMixin",
     "tweaks.happyGhastRidingTweak.HappyGhastEntityMixin",
     "tweaks.happyGhastRidingTweak.PlayerInputC2SPacketMixin",
     "tweaks.playerRayTraceIgnorance.BlockGetterMixin",
