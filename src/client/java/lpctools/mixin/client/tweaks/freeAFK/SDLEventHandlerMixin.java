@@ -50,10 +50,10 @@ public class SDLEventHandlerMixin {
 			}
 			// 1025 = MOUSE_BUTTON_DOWN：点击本窗口 = 返回游戏，界面里也算；整次点击吞掉
 			if(type == 1025 && SDLEvents.SDL_GetWindowFromEvent(event) == window.handle()) {
-				FreeAFK.onReturnClick(minecraft);
+				Minecraft.getInstance().execute(()->FreeAFK.onReturnClick(minecraft));
 				return false;
 			}
-			// 其余输入（键盘按下/抬起、鼠标移动/抬起、滚轮、文本、拖放）全部丢弃，界面里也一样
+			// 其余输入（键盘按下/抬起、鼠标移动/抬起、滚轮、文本、拖放）全部丢弃
 		}
 		return false;
 	}

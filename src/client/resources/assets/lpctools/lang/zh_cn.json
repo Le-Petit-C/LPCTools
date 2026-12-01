@@ -529,6 +529,8 @@
 	"lpctools.configs.tweaks.rayCastTeleport.preferQtp.comment": "LPCCarpetAddition mod中有一个“qtp”(quiet tp，即不发送指令执行消息地tp)的指令\n开启此功能后，“视线传送”在qtp可用时会改用qtp实现，避免刷屏\nqtp不可用时则回退到tp\n可用性由“命令检测方式”决定",
 	"lpctools.configs.tweaks.freeAFK.name": "自由挂机",
 	"lpctools.configs.tweaks.freeAFK.comment": "定义一个热键，按下后把鼠标交还给系统，而不打开任何界面\n按下后光标被释放，游戏照常运行：不打开界面、玩家仍在刻更新、其他模组的自动化也仍然正常工作\n只有点击游戏窗口才会把输入交还回来；被踢出服务器、别的模组打开界面等都不会结束自由挂机\n处于自由挂机时物理键鼠输入会被忽略（界面里也一样），打字或点击都不会影响玩家；模组自己的自动化不受影响\n单人游戏中窗口失去焦点也不会暂停",
+	"lpctools.configs.tweaks.freeAFK.releaseKeys.name": "释放热键按键",
+	"lpctools.configs.tweaks.freeAFK.releaseKeys.comment": "开启后，进入自由挂机的瞬间会把该热键自身的按键松开，避免热键的键一直停留在按下状态\n适合热键绑在同时有游戏内功能的按键、或热键带修饰键的情况：自由挂机期间物理输入全部被忽略，不松开的话游戏会一直以为这些键还按着",
 	"lpctools.tweaks.freeAFK.enter": "自由挂机：已释放鼠标，点击游戏窗口即可回到游戏",
 	"lpctools.tweaks.freeAFK.leave": "自由挂机：已回到游戏",
 	"lpctools.configs.scripts.title": "脚本",
