@@ -308,7 +308,6 @@
 	"lpctools.configs.tools.TR.noNameTag": "Cannot restock name tag (inventory may be full), Trade Reroller disabled",
 	"lpctools.configs.tools.TR.unknownEnchantment": "§eUnknown Enchantment: %s",
 	"lpctools.configs.tools.TR.notVanillaTrade": "§eNon-vanilla villager trade detected (cannot lock trade normally), Trade Reroller disabled",
-	"lpctools.configs.tools.TR.playerMoved": "Player moved, Trade Reroller disabled",
 	"lpctools.configs.tools.TR.timeout": "Operation timed out, Trade Reroller disabled",
 	"lpctools.configs.tools.TR.allEnchantmentsObtained": "All target enchantments obtained, Trade Reroller disabled",
 	"lpctools.configs.tools.TT.name": "Tiling tool",

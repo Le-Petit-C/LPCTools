@@ -312,7 +312,6 @@
 	"lpctools.configs.tools.TR.noNameTag": "無法補充命名牌（背包可能已滿），已關閉交易重擲工具",
 	"lpctools.configs.tools.TR.unknownEnchantment": "§e未知附魔: %s",
 	"lpctools.configs.tools.TR.notVanillaTrade": "§e檢測到無法正常鎖定交易的非原版村民交易，已關閉交易重擲工具",
-	"lpctools.configs.tools.TR.playerMoved": "玩家移動，已關閉交易重擲工具",
 	"lpctools.configs.tools.TR.timeout": "操作逾時，已關閉交易重擲工具",
 	"lpctools.configs.tools.TR.allEnchantmentsObtained": "所有目標附魔已取得，交易重擲工具已關閉",
 
