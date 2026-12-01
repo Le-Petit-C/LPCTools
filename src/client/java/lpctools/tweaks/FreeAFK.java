@@ -28,9 +28,9 @@ public class FreeAFK {
 	private static boolean onKeyAction(KeyAction action, IKeybind keybind) {
 		if(action != KeyAction.PRESS) return false;
 		Minecraft mc = Minecraft.getInstance();
-		isInFreeAFK = true;
 		MouseHandler mouseHandler = mc.mouseHandler;
 		InputConstants.releaseMouse(mc.getWindow(), mouseHandler.xpos(), mouseHandler.ypos());
+		isInFreeAFK = true;
 		DataUtils.clientMessage(Component.translatable("lpctools.tweaks.freeAFK.enter"), true);
 		return true;
 	}
