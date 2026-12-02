@@ -5,6 +5,7 @@ import fi.dy.masa.malilib.hotkeys.IKeybind;
 import fi.dy.masa.malilib.hotkeys.KeyAction;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.HotkeyThirdListConfig;
+import lpctools.mixin.client.accessors.MouseHandlerAccessor;
 import lpctools.util.DataUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -39,7 +40,8 @@ public class FreeAFK {
 		if(action != KeyAction.PRESS) return false;
 		Minecraft mc = Minecraft.getInstance();
 		MouseHandler mouseHandler = mc.mouseHandler;
-		InputConstants.releaseMouse(mc.getWindow(), mouseHandler.xpos(), mouseHandler.ypos());
+		if(((MouseHandlerAccessor)mouseHandler).getMouseGrabbed())
+			InputConstants.releaseMouse(mc.getWindow(), mouseHandler.xpos(), mouseHandler.ypos());
 		isInFreeAFK = true;
 		if(releaseKeys.getBooleanValue()) {
 			for (int scancode : freeAFK.getKeybind().getKeys()) {
@@ -65,8 +67,8 @@ public class FreeAFK {
 	public static void onReturnClick(@NotNull Minecraft mc) {
 		if(!isInFreeAFK) return;
 		isInFreeAFK = false;
-		if (mc.gui.screen() == null && mc.gui.overlay() == null && mc.isWindowActive()) {
-			MouseHandler mouseHandler = mc.mouseHandler;
+		MouseHandler mouseHandler = mc.mouseHandler;
+		if(((MouseHandlerAccessor)mouseHandler).getMouseGrabbed()) {
 			InputConstants.grabMouse(mc.getWindow(), mouseHandler.xpos(), mouseHandler.ypos());
 			// warp 本身会产生一次 motion 事件，不吞掉第一帧的话视角会被这次 warp 的位移甩一下
 			// （原版 MouseHandler.grabMouse 里也是 grab 之后紧接着置这个标记）

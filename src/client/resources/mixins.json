@@ -45,6 +45,7 @@
     "accessors.LocalPlayerAccessor",
     "accessors.MerchantMenuAccessor",
     "accessors.MinecraftAccessor",
+    "accessors.MouseHandlerAccessor",
     "accessors.MultiPlayerGameModeAccessor",
     "debug.ConnectionMixin",
     "events.AbstractContainerMenuMixin",
