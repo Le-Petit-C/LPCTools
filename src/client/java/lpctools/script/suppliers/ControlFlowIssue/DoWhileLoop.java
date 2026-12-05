@@ -6,6 +6,7 @@ import lpctools.script.AbstractScriptWithSubScript;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScript;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.Boolean.And;
 import net.minecraft.network.chat.Component;
@@ -25,7 +26,7 @@ public class DoWhileLoop extends AbstractScriptWithSubScript implements IControl
 	public DoWhileLoop(IScriptWithSubScript parent) {super(parent);}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiled = loopBody.compileCheckedNotNull(environment);
 		var compiledCondition = condition.compileCheckedNotNull(environment);
 		return map->{

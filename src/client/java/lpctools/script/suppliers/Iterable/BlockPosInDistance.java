@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Iterable;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import lpctools.util.AlgorithmUtils;
@@ -22,7 +23,7 @@ public class BlockPosInDistance extends AbstractSupplierWithTypeDeterminedSubSup
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ObjectIterable>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledCenterSupplier = center.get().compileCheckedNotNull(environment);
 		var compiledDistanceSupplier = distance.get().compileCheckedNotNull(environment);
 		return map->ObjectIterable.of(AlgorithmUtils.iterateFromClosestInDistance(compiledCenterSupplier.scriptApply(map), compiledDistanceSupplier.scriptApply(map)));

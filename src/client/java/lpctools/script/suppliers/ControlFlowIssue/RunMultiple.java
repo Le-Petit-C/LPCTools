@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithSubScriptMutable;
 import net.minecraft.network.chat.Component;
@@ -27,7 +28,7 @@ public class RunMultiple extends AbstractSupplierWithSubScriptMutable<ControlFlo
 	
 	@Override public Class<ControlFlowIssue> getArgumentClass() {return ControlFlowIssue.class;}
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		ArrayList<ScriptNotNullSupplier<? extends ControlFlowIssue>> compiledSubRunners = new ArrayList<>();
 		for(var sub : getSubScripts()) compiledSubRunners.add(sub.compileCheckedNotNull(environment));
 		return map-> {

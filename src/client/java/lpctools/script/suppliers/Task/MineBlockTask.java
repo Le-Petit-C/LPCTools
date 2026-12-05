@@ -1,6 +1,7 @@
 package lpctools.script.suppliers.Task;
 
 import lpctools.script.*;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import lpctools.util.inGame.InGameFuture;
@@ -21,7 +22,7 @@ public class MineBlockTask extends AbstractSupplierWithTypeDeterminedSubSupplier
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<CompletableFuture>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledBlockPosSupplier = blockPos.get().compileCheckedNotNull(environment);
 		return map->{
 			var future = InGameFuture.breakBlock(compiledBlockPosSupplier.scriptApply(map));

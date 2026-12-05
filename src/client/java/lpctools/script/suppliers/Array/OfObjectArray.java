@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithSubScriptMutable;
 import net.minecraft.network.chat.Component;
@@ -27,7 +28,7 @@ public class OfObjectArray extends AbstractSupplierWithSubScriptMutable<Object[]
 	
 	@Override public Class<Object> getArgumentClass() {return Object.class;}
 	@Override public @NotNull ScriptNotNullSupplier<Object[]>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		ArrayList<ScriptNotNullSupplier<?>> compiledSubRunners = new ArrayList<>();
 		for(var sub : getSubScripts()) compiledSubRunners.add(sub.compileCheckedNotNull(environment));
 		return map-> {

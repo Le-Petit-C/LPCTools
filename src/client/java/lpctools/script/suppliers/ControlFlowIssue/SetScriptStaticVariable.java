@@ -7,6 +7,7 @@ import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
 import lpctools.script.editScreen.ScriptDisplayWidget;
 import lpctools.script.editScreen.WidthAutoAdjustTextField;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -50,7 +51,7 @@ public class SetScriptStaticVariable extends AbstractSupplierWithTypeDeterminedS
 	}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledValueSupplier = value.get().compile(environment);
 		var variableRef = getScript().config.scriptStaticVariables.getVariableReference(variableName);
 		return map->{

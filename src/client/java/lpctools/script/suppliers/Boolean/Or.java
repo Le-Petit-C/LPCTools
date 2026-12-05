@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptBooleanSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithSubScriptMutable;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,7 @@ public class Or extends AbstractSupplierWithSubScriptMutable<Boolean, Boolean> i
 	
 	@Override public Class<Boolean> getArgumentClass() {return Boolean.class;}
 	@Override public @NotNull ScriptBooleanSupplier
-	compileBoolean(CompileEnvironment environment) {
+	compileBoolean(CompileEnvironment environment) throws ScriptCompileException {
 		ArrayList<ScriptBooleanSupplier> compiledSubRunners = new ArrayList<>();
 		for(var sub : getSubScripts()) compiledSubRunners.add(compileCheckedBoolean(sub, environment));
 		return map->{

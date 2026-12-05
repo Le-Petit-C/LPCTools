@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Boolean;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptBooleanSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -16,7 +17,7 @@ public class Not extends AbstractSupplierWithTypeDeterminedSubSuppliers implemen
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @org.jetbrains.annotations.NotNull ScriptBooleanSupplier
-	compileBoolean(CompileEnvironment environment) {
+	compileBoolean(CompileEnvironment environment) throws ScriptCompileException {
 		var booleanSupplier = compileCheckedBoolean(_boolean.get(), environment);
 		return map->!booleanSupplier.scriptApplyAsBoolean(map);
 	}

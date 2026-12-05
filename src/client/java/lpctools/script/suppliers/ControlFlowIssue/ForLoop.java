@@ -6,6 +6,7 @@ import lpctools.script.AbstractScriptWithSubScript;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScript;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.exceptions.ScriptRuntimeException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.Boolean.And;
@@ -30,7 +31,7 @@ public class ForLoop extends AbstractScriptWithSubScript implements IControlFlow
 	public ForLoop(IScriptWithSubScript parent) {super(parent);}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledInitialization = initialization.compileCheckedNotNull(environment);
 		var compiledCondition = condition.compileCheckedNotNull(environment);
 		var compiledUpdate = update.compileCheckedNotNull(environment);

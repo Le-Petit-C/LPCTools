@@ -217,6 +217,8 @@ public class ScriptSupplierLake {
 		registerPrecise("iterateArray", ControlFlowIssue.class, IterateArray.class, IterateArray::new);
 		registerPrecise("iterateIterable", ControlFlowIssue.class, IterateIterable.class, IterateIterable::new);
 		registerPrecise("clientMessage", ControlFlowIssue.class, ClientMessage.class, ClientMessage::new);
+		registerPrecise("sendCommand", ControlFlowIssue.class, SendCommand.class, SendCommand::new);
+		registerPrecise("sendChat", ControlFlowIssue.class, SendChat.class, SendChat::new);
 		registerPrecise("doAttack", ControlFlowIssue.class, DoAttack.class, DoAttack::new);
 		registerPrecise("doItemUse", ControlFlowIssue.class, DoItemUse.class, DoItemUse::new);
 		registerPrecise("attackBlock", ControlFlowIssue.class, AttackBlock.class, AttackBlock::new);
@@ -229,6 +231,7 @@ public class ScriptSupplierLake {
 		registerPrecise("clickSlot", ControlFlowIssue.class, ClickSlot.class, ClickSlot::new);
 		registerPrecise("tryRestock", ControlFlowIssue.class, TryRestock.class, TryRestock::new);
 		registerPrecise("cancelTask", ControlFlowIssue.class, CancelTask.class, CancelTask::new);
+		registerPrecise("enableScript", ControlFlowIssue.class, EnableScript.class, EnableScript::new);
 		//注册boolean suppliers
 		registerPrecise("constantBoolean", Boolean.class, ConstantBoolean.class, ConstantBoolean::new);
 		registerPrecise("and", Boolean.class, And.class, And::new);

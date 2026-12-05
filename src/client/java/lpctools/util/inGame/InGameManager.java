@@ -146,6 +146,7 @@ public class InGameManager {
 	public void send(final Packet<?> packet) { getConnection().send(packet); }
 	public CommandDispatcher<ClientSuggestionProvider> getCommands() { return getConnection().getCommands(); }
 	public void sendCommand(String command) { getConnection().sendCommand(command); }
+	public void sendChat(String message) { getConnection().sendChat(message); }
 
 	public void swapHandsAutoStyle() { InGameUtils.swapHandsAutoStyle(player, gameMode); }
 

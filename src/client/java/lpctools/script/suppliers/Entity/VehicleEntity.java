@@ -1,6 +1,7 @@
 package lpctools.script.suppliers.Entity;
 
 import lpctools.script.*;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNullableSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -18,7 +19,7 @@ public class VehicleEntity extends AbstractSupplierWithTypeDeterminedSubSupplier
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNullableSupplier<Entity>
-	compile(CompileEnvironment environment) {
+	compile(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledEntitySupplier = passenger.get().compileCheckedNotNull(environment);
 		return map->compiledEntitySupplier.scriptApply(map).getVehicle();
 	}

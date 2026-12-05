@@ -3,6 +3,7 @@ package lpctools.script.suppliers.Task;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
 import lpctools.script.ScriptConfigs;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import lpctools.script.suppliers.ScriptUtils;
@@ -40,7 +41,7 @@ public class PlaceBlockTask extends AbstractSupplierWithTypeDeterminedSubSupplie
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<CompletableFuture>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledBlockPosSupplier = blockPos.get().compileCheckedNotNull(environment);
 		var compiledBlockSupplier = blockToPlace.get().compileCheckedNotNull(environment);
 		var compiledDirectionSupplier = possibleInteractDirections.get().compile(environment);

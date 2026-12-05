@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Double;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptDoubleSupplier;
 import lpctools.script.suppliers.AbstractOperatorResultSupplier;
 import lpctools.util.operatorUtils.Operators;
@@ -21,7 +22,7 @@ public class DoubleFromVec3ds extends AbstractOperatorResultSupplier<Operators.D
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptDoubleSupplier
-	compileDouble(CompileEnvironment environment) {
+	compileDouble(CompileEnvironment environment) throws ScriptCompileException {
 		var vec1Supplier = vec1.get().compileCheckedNotNull(environment);
 		var sign = operatorSign;
 		var vec2Supplier = vec2.get().compileCheckedNotNull(environment);
