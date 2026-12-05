@@ -175,31 +175,31 @@ public class InGameFuture<T> extends CompletableFuture<T> implements Comparable<
 
 	// 多参数的就不做Function版本了，自己去调thenBasicInGameOperation
 	public @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockInteraction>> thenInteractBlock(BlockPos pos, Direction direction, BlockInteraction.Prepare prepare) {
-		return thenBasicInGameOperation(_ -> BlockInteraction.scheduleInteract(pos, direction, prepare));
+		return thenBasicInGameOperation(_ -> BlockInteraction.scheduleInteract(pos, direction::equals, prepare));
 	}
 
 	public @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockInteraction>> thenInteractBlock(BlockPos pos, Direction direction, InteractionHand hand) {
-		return thenBasicInGameOperation(_ -> BlockInteraction.scheduleInteract(pos, direction, hand));
+		return thenBasicInGameOperation(_ -> BlockInteraction.scheduleInteract(pos, direction::equals, hand));
 	}
 
 	public @NonNull InGameFuture<BlockInteraction> thenInteractBlockOrThrow(BlockPos pos, Direction direction, BlockInteraction.Prepare prepare) {
-		return thenBasicInGameOperationOrThrow(_ -> BlockInteraction.scheduleInteract(pos, direction, prepare));
+		return thenBasicInGameOperationOrThrow(_ -> BlockInteraction.scheduleInteract(pos, direction::equals, prepare));
 	}
 
 	public @NonNull InGameFuture<BlockInteraction> thenInteractBlockOrThrow(BlockPos pos, Direction direction, InteractionHand hand) {
-		return thenBasicInGameOperationOrThrow(_ -> BlockInteraction.scheduleInteract(pos, direction, hand));
+		return thenBasicInGameOperationOrThrow(_ -> BlockInteraction.scheduleInteract(pos, direction::equals, hand));
 	}
 
 	public @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockPlacing>>
 	thenPlaceBlock(BlockPos pos, Predicate<ItemStack> restockTest, Predicate<BlockState> blockTest,
 				   InteractionHand preferredHand, boolean forcePreferredHand,
-				   @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+				   @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return thenBasicInGameOperation(_ -> BlockPlacing.schedulePlace(pos, restockTest, blockTest, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection));
 	}
 
 	public @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockPlacing>>
 	thenPlaceBlock(BlockPos pos, Block targetBlock, InteractionHand preferredHand, boolean forcePreferredHand,
-				   @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+				   @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return thenBasicInGameOperation(_ -> BlockPlacing.schedulePlace(pos, targetBlock, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection));
 	}
 
@@ -214,13 +214,13 @@ public class InGameFuture<T> extends CompletableFuture<T> implements Comparable<
 	public @NonNull InGameFuture<BlockPlacing>
 	thenPlaceBlockOrThrow(BlockPos pos, Predicate<ItemStack> restockTest, Predicate<BlockState> blockTest,
 						  InteractionHand preferredHand, boolean forcePreferredHand,
-						  @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+						  @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return thenBasicInGameOperationOrThrow(_ -> BlockPlacing.schedulePlace(pos, restockTest, blockTest, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection));
 	}
 
 	public @NonNull InGameFuture<BlockPlacing>
 	thenPlaceBlockOrThrow(BlockPos pos, Block targetBlock, InteractionHand preferredHand, boolean forcePreferredHand,
-						  @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+						  @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return thenBasicInGameOperationOrThrow(_ -> BlockPlacing.schedulePlace(pos, targetBlock, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection));
 	}
 
@@ -430,21 +430,21 @@ public class InGameFuture<T> extends CompletableFuture<T> implements Comparable<
 
 	// 多参数的就不做Function版本了，自己去调thenBasicInGameOperation
 	public static @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockInteraction>> interactBlock(BlockPos pos, Direction direction, BlockInteraction.Prepare prepare) {
-		return basicInGameOperation(() -> BlockInteraction.scheduleInteract(pos, direction, prepare));
+		return basicInGameOperation(() -> BlockInteraction.scheduleInteract(pos, direction::equals, prepare));
 	}
 
 	public static @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockInteraction>> interactBlock(BlockPos pos, Direction direction, InteractionHand hand) {
-		return basicInGameOperation(() -> BlockInteraction.scheduleInteract(pos, direction, hand));
+		return basicInGameOperation(() -> BlockInteraction.scheduleInteract(pos, direction::equals, hand));
 	}
 
 	public static @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockPlacing>> placeBlock(BlockPos pos, Predicate<ItemStack> restockTest, Predicate<BlockState> blockTest,
 	                                                                                      InteractionHand preferredHand, boolean forcePreferredHand,
-	                                                                                      @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+	                                                                                      @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return basicInGameOperation(() -> BlockPlacing.schedulePlace(pos, restockTest, blockTest, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection));
 	}
 
 	public static @NonNull InGameFuture<ObjectBooleanImmutablePair<BlockPlacing>> placeBlock(BlockPos pos, Block targetBlock, InteractionHand preferredHand, boolean forcePreferredHand,
-	                                                                                      @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+	                                                                                      @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return basicInGameOperation(() -> BlockPlacing.schedulePlace(pos, targetBlock, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection));
 	}
 

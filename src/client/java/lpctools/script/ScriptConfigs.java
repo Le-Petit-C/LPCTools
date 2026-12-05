@@ -12,6 +12,8 @@ import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.ThirdListConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.UniqueIntegerConfig;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.concurrent.CompletableFuture;
 
 import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
 
@@ -34,7 +36,12 @@ public class ScriptConfigs {
     public static final HotkeyConfig insertRemoveDisplayKey = addHotkeyConfig("insertRemoveDisplayKey", KeybindSettings.MODIFIER_GUI, "LEFT_SHIFT", null);
     public static final HotkeyConfig hoverTextDisplayKey = addHotkeyConfig("hoverTextDisplayKey", KeybindSettings.MODIFIER_GUI, "", null);
     public static final DoubleConfig stretchSensitivity = addDoubleConfig("stretchSensitivity", 0.25, -1.0, 1.0);
-    
+
+    @SuppressWarnings("unused")
+    public static final ButtonConfig clearScriptTasks = addButtonConfig("clearScriptTasks", (button, mouseButton)->{
+        clearScriptTasks();
+        script.getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearScriptTasks.info"), 2000));
+    });
     @SuppressWarnings("unused")
     public static final ButtonConfig clearGlobalStaticVariables = addButtonConfig("clearGlobalStaticVariables", (button, mouseButton)->{
             clearGlobalStaticVariables();
@@ -55,6 +62,12 @@ public class ScriptConfigs {
     static {listStack.pop();}
     
     public static final StaticVariableMap globalStaticVariables = new StaticVariableMap();
+    public static HashSet<CompletableFuture<?>> scriptTasks = new HashSet<>();
+
+    public static void addTask(CompletableFuture<?> task) {
+        scriptTasks.add(task);
+        task.whenComplete((_, _) -> scriptTasks.remove(task));
+    }
     
     public static boolean isHoverTextDisplayKeyPressed(){
         var keybind = hoverTextDisplayKey.getKeybind();
@@ -82,6 +95,13 @@ public class ScriptConfigs {
     
     public static void clearGlobalStaticVariables(){
         globalStaticVariables.clearVariables();
+        ScriptsConfig.instance.markNeedRecompileAll();
+    }
+
+    public static void clearScriptTasks(){
+        var old = scriptTasks;
+        scriptTasks = new HashSet<>();
+        for(var task : old) task.cancel(false);
         ScriptsConfig.instance.markNeedRecompileAll();
     }
     

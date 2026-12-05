@@ -13,9 +13,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Collection;
+import java.util.function.Predicate;
 
 public class BlockInteraction extends BlockOperationRunner.BasicBlockOperation<BlockInteraction, BlockInteraction.InteractState, BlockInteraction.BlockInteractRunner> {
-	public final @Nullable Direction targetInteractDirection;
+	public final @Nullable Predicate<Direction> targetInteractDirection;
 	// preparation 可用于restock之类的操作
 	private final @NotNull Prepare preparation;
 
@@ -41,15 +42,15 @@ public class BlockInteraction extends BlockOperationRunner.BasicBlockOperation<B
 
 	public interface Prepare { @Nullable InteractionHand prepare(BlockInteraction instance, OperationSpeedLimit limit); }
 
-	public static BlockInteraction scheduleInteract(BlockPos pos, @Nullable Direction targetDirection, @NotNull Prepare preparation) {
+	public static BlockInteraction scheduleInteract(BlockPos pos, @Nullable Predicate<Direction> targetDirection, @NotNull Prepare preparation) {
 		return new BlockInteraction(pos, targetDirection, preparation);
 	}
 
-	public static BlockInteraction scheduleInteract(BlockPos pos, @Nullable Direction targetDirection, InteractionHand hand) {
+	public static BlockInteraction scheduleInteract(BlockPos pos, @Nullable Predicate<Direction> targetDirection, InteractionHand hand) {
 		return scheduleInteract(pos, targetDirection, (_, _)->hand);
 	}
 
-	private BlockInteraction(BlockPos pos, @Nullable Direction targetInteractDirection, @NotNull Prepare preparation) {
+	private BlockInteraction(BlockPos pos, @Nullable Predicate<Direction> targetInteractDirection, @NotNull Prepare preparation) {
 		super(pos, InteractState.WAITING);
 		this.targetInteractDirection = targetInteractDirection;
 		this.preparation = preparation;
