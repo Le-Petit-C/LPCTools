@@ -9,8 +9,10 @@ import java.util.function.Supplier;
 class InstanceUtils {
 	static final int renderRegionSideShift = 11; // (32 - 11) * 3 = 63 < 64
 	static final int renderRegionCoordShift = 32 - renderRegionSideShift;
-	static final int renderRegionSideLength = 1 << renderRegionCoordShift;
+	static final int renderRegionSideLength = 1 << renderRegionSideShift;
 	static final int minAllowedUpdateTaskPerFrame = 16;
+	static final int XShift = 0, YShift = XShift + renderRegionCoordShift, ZShift = YShift + renderRegionCoordShift;
+	static final int coordMask = (1 << renderRegionCoordShift) - 1;
 	static final double minUpdateSinSq = 0.25;
 	static final String baseLabel = "LPCTools TranslucentQuadsRenderInstance";
 	static final Supplier<String> renderPassLabel = () -> appendLabel("RenderPass");
@@ -24,6 +26,16 @@ class InstanceUtils {
 	static long packedRegionCoordFromBlockPos(int x, int y, int z) {
 		final int sideShift = renderRegionSideShift, coordShift = renderRegionCoordShift;
 		return ((((long)(z >>> sideShift) << coordShift) | (y >>> sideShift)) << coordShift) | (x >>> sideShift);
+	}
+
+	static int unpackRegionX(long packed) { return (int)((packed >> XShift) & coordMask); }
+	static int unpackRegionY(long packed) { return (int)((packed >> YShift) & coordMask); }
+	static int unpackRegionZ(long packed) { return (int)((packed >> ZShift) & coordMask); }
+
+	static int regionCoord2BlockCoord(int regionCoord) { return regionCoord << renderRegionSideShift; }
+
+	static long packedRegionCoord(Vec3 pos) {
+		return packedRegionCoordFromBlockPos((int) Math.floor(pos.x), (int) Math.floor(pos.y), (int) Math.floor(pos.z));
 	}
 
 	static int breakLimit(Vec3 camPos, OctreeNode<?> node) {

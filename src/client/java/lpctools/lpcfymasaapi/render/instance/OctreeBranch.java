@@ -3,9 +3,7 @@ package lpctools.lpcfymasaapi.render.instance;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import lpctools.lpcfymasaapi.render.IVertex;
-import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,7 +14,6 @@ import java.util.function.Supplier;
 class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 	final OctreeNode<?>[] subNodes = new OctreeNode[8];
 	final int[] renderOrder = new int[8];
-	int renderCount = 0;
 	boolean shouldUpdateStatistics = false;
 	int shapeCount = 0;
 	boolean thisHasRunningTask;
@@ -33,8 +30,6 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 			halfSide
 		));
 		Arrays.setAll(renderOrder, i -> i);
-		// 8 个子节点在构造时就全部建好了，所以固定画 8 个（空叶子自己会跳过）
-		renderCount = 8;
 	}
 
 	static int subNodeIndex(boolean x, boolean y, boolean z) {
@@ -54,8 +49,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 	}
 
 	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
-		for(int i = 0; i < renderCount; ++i)
-			subNodes[renderOrder[i]].render(renderPass, cameraPos);
+		for(int i : renderOrder) subNodes[i].render(renderPass, cameraPos);
 	}
 
 	@Override protected boolean hasRunningTask() { return subRunningTaskCount > 0 || thisHasRunningTask; }
@@ -67,8 +61,8 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 
 	@Override public void prepare(Vec3 cameraPos
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
-		, PrioritizedConsumer<OctreeNode<T>> taskHeap) {
-		if(hasRunningTask()) return;
+		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap) {
+		/*if(hasRunningTask()) return; TODO
 		updateDistanceCache(cameraPos);
 		if(shapeCount() < InstanceUtils.mergeLimit(cameraPos, this)) {
 			taskHeap.add(1, this);
@@ -80,10 +74,11 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 				if(node != null) node.prepare(container, cameraPos, taskHeap);
 				// TODO 更新 renderOrder
 			}
-		}
+		}*/
 	}
 
 	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos) {
+		/* TODO
 		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
 		OctreeLeaf newOne = new OctreeLeaf(parent, basePoint, startX, startY, startZ, side);
 		for(var sub : subNodes) {
@@ -91,7 +86,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 			if(node != null) {
 
 			}
-		}
+		}*/
 		return null;
 	}
 
@@ -103,12 +98,15 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		}
 	}
 
+	@Override public void close() {
+		// TODO
+	}
+
 	private class BranchSubNodeRef implements NodeRef<T> {
 		final int index;
 		BranchSubNodeRef(int index) { this.index = index; }
 
 		@Override public void setNode(OctreeNode<T> node) { subNodes[index] = node; }
 		@Override public void notifyChanged() { shouldUpdateStatistics = true; }
-		@Override public RenderInstance2 getInstance() { return thisRef.getInstance(); }
 	}
 }

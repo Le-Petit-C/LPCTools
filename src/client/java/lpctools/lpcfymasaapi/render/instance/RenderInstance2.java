@@ -33,9 +33,10 @@ import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreMainRender, IRenderCallback {
 	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
 	private final RenderOption renderOption;
-	private final ShapeRefList shapesToChange = new ShapeRefList();
+	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
+	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChangeSwap = new Long2ObjectOpenHashMap<>();
 	private final RenderPreparer preparer = new RenderPreparer(this);
-	private @Nullable CompletableFuture<CompletableFuture<Void>> renderPrepareScheduleTask;
+	private @Nullable CompletableFuture<Void> renderPrepareScheduleTask;
 	private final byte[] emptyBytes;
 
 	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
@@ -60,7 +61,9 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 		return shapeRef;
 	}
 
-	void shapeRefChanged(ShapeRefImpl ref) { shapesToChange.add(ref); }
+	void shapeRefChanged(ShapeRefImpl ref) {
+		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), p -> new ShapeRefList()).add(ref);
+	}
 
 	public RenderInstance2(RenderOption renderOption) {
 		this.renderOption = renderOption;
@@ -69,15 +72,15 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 
 	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
 		recordedWorldRenderContext = context;
+		if(renderPrepareScheduleTask != null) renderPrepareScheduleTask.join();
+		renderPrepareScheduleTask = CompletableFuture.runAsync(preparer.initPrepare(takeShapeChanges(), context.camera().pos));
+	}
+
+	@Override public void render() {
 		// TODO: 这里的 join 仍会阻塞渲染线程，正是这次重构要消灭的东西。
 		//       正确做法是 preparer 完成后把结果放进“待消费”槽位，render 时只做一次交换、
 		//       没完成就跳过本帧。等 RenderPreparer 的流水线写完再改。
 		if(renderPrepareScheduleTask != null) renderPrepareScheduleTask.join();
-		preparer.cameraPos = context.camera().pos;
-		renderPrepareScheduleTask = GenericUtils.supplyAsync(preparer);
-	}
-
-	@Override public void render() {
 		var context = recordedWorldRenderContext;
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
@@ -138,5 +141,13 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 
 	}
 
-	final Long2ObjectOpenHashMap<OctreeNode> renderOctrees = new Long2ObjectOpenHashMap<>();
+	final Long2ObjectOpenHashMap<OctreeNode<?>> renderOctrees = new Long2ObjectOpenHashMap<>();
+
+	Long2ObjectOpenHashMap<ShapeRefList> takeShapeChanges() {
+		shapesToChangeSwap.clear();
+		var res = shapesToChange;
+		shapesToChange = shapesToChangeSwap;
+		shapesToChangeSwap = res;
+		return res;
+	}
 }

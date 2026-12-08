@@ -23,7 +23,7 @@ abstract class OctreeNode<T extends IVertex> implements QuietAutoCloseable {
 	protected abstract int shapeCount();
 	public abstract void prepare(Vec3 cameraPos
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
-		, PrioritizedConsumer<OctreeNode<T>> taskHeap);
+		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap);
 	public abstract void render(RenderPass renderPass, Vec3 cameraPos);
 	protected abstract boolean hasRunningTask();
 	// prepareUpdate 不一定会在主线程被调用，但是保证被调用时 prepare & render 不会在被调用

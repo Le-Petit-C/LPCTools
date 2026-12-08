@@ -36,7 +36,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 
 	@Override public void prepare(Vec3 cameraPos
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
-		, PrioritizedConsumer<OctreeNode<T>> taskHeap) {
+		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap) {
 		updateDistanceCache(cameraPos);
 		for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
 		if(hasRunningTask) return;
@@ -229,6 +229,8 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 			needBreak = shapeCount > breakLimit;
 		}
 		else needBreak = false;
+		// 测试路径，禁用 OctreeBranch
+		needBreak = false;
 		if(needBreak) {
 			ArrayList<ShapeRefImpl> toChange = new ArrayList<>(shapeCount);
 			for(var ref : arrangedShapes) {
