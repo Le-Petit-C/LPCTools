@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
@@ -22,7 +23,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
 
 import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
@@ -30,10 +34,22 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
 	private final RenderOption renderOption;
 	private final ShapeRefList shapesToChange = new ShapeRefList();
-	private final ArrayList<CompletableFuture<RenderTask>> renderPrepareTasks = new ArrayList<>();
 	private final RenderPreparer preparer = new RenderPreparer(this);
 	private @Nullable CompletableFuture<CompletableFuture<Void>> renderPrepareScheduleTask;
 	private final byte[] emptyBytes;
+
+	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
+	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
+	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
+	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
+	private final ArrayList<OctreeNode<?>> sortedRoots = new ArrayList<>();
+	// 每个根节点的 DynamicTransforms 都要重写一次，这里复用这几个临时对象避免每帧每 root 分配
+	private final Matrix4f scratchModelView = new Matrix4f();
+	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
+	private final Matrix4f identityMatrix = new Matrix4f();
+	private final Vector3f scratchOffset = new Vector3f();
+
+	void enqueueEncoderTask(Consumer<CommandEncoder> task) { pendingEncoderTasks.add(task); }
 
 	public int sizePerVertex() { return emptyBytes.length; }
 	byte[] emptyBytes() { return emptyBytes; }
@@ -52,10 +68,11 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	}
 
 	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
-		if(renderPrepareScheduleTask != null) {
-			renderPrepareScheduleTask.join();
-			renderPrepareTasks.clear();
-		}
+		recordedWorldRenderContext = context;
+		// TODO: 这里的 join 仍会阻塞渲染线程，正是这次重构要消灭的东西。
+		//       正确做法是 preparer 完成后把结果放进“待消费”槽位，render 时只做一次交换、
+		//       没完成就跳过本帧。等 RenderPreparer 的流水线写完再改。
+		if(renderPrepareScheduleTask != null) renderPrepareScheduleTask.join();
 		preparer.cameraPos = context.camera().pos;
 		renderPrepareScheduleTask = GenericUtils.supplyAsync(preparer);
 	}
@@ -63,34 +80,58 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	@Override public void render() {
 		var context = recordedWorldRenderContext;
 		if(context == null) return;
-		waitForTasks();
-		var commandEncoder = RenderSystem.getDevice().createCommandEncoder();
-		if(!subChunksNeedUpload.isEmpty()) {
-			for (var subChunk : subChunksNeedUpload) subChunk.upload(commandEncoder);
-			subChunksNeedUpload.clear();
-		}
+		Vec3 camPos = context.camera().pos;
+
+		// 1) 先把异步准备好的收尾任务在主线程执行掉：它们会往 encoder 里写顶点/索引缓冲，
+		//    或者在分裂完成后把新节点换进树里，所以必须早于本次绘制。
+		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		for(Consumer<CommandEncoder> task = pendingEncoderTasks.poll(); task != null; task = pendingEncoderTasks.poll())
+			task.accept(encoder);
+
+		// 2) 根节点按 L1 距离由远到近排序：整体绘制顺序也必须是曼哈顿序，
+		//    否则“八分区内顺序不变”的性质在 region 这一层就不成立了。
+		sortedRoots.clear();
+		for(OctreeNode<?> root : renderOctrees.values())
+			if(root != null) sortedRoots.add(root);
+		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, camPos), manhattanToBox(a, camPos)));
+
+		// 3) 一整帧共用一个 RenderPass，但 DynamicTransforms 必须每个根节点重写一次：
+		//    顶点是相对各自 root 的 basePoint 存的，所以每画一个 root 就要换一次偏移。
+		//    （basePoint 按 region 固定，局部坐标被限制在一个 region 内，float 精度足够）
 		var fb = context.fb();
 		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
 		GpuTextureView depthAttachmentView = fb.useDepth ? fb.getDepthTextureView() : null;
-		Vec3 camPos = context.camera().pos;
-		Vector3f offset = new Vector3f((float) (basePoint.x - camPos.x), (float) (basePoint.y - camPos.y), (float) (basePoint.z - camPos.z));
 		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrixCopy();
-		if(renderOption.modelOffsetOntoMatrix()) {
-			modelViewMatrix.translate(offset);
-			offset.set(0, 0, 0);
-		}
-		GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
-			.writeTransform(modelViewMatrix, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), offset, new Matrix4f());
-		try (RenderPass renderPass = commandEncoder
-			.createRenderPass(renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
+		try (RenderPass renderPass = encoder.createRenderPass(
+			renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
 			renderPass.setPipeline(renderOption.pipeline());
 			RenderSystem.bindDefaultUniforms(renderPass);
-			renderPass.setUniform("DynamicTransforms", dynamicTransforms);
 			for(var extraBindings : renderOption.extraBindings())
 				extraBindings.bindExtra(renderPass);
-			for (var subChunk : sortedRenderSubChunks)
-				subChunk.render(renderPass);
+			for(OctreeNode<?> root : sortedRoots) {
+				Vec3 basePoint = root.basePoint();
+				scratchOffset.set(
+					(float)(basePoint.x - camPos.x),
+					(float)(basePoint.y - camPos.y),
+					(float)(basePoint.z - camPos.z));
+				scratchModelView.set(modelViewMatrix);
+				if(renderOption.modelOffsetOntoMatrix()) {
+					scratchModelView.translate(scratchOffset);
+					scratchOffset.set(0, 0, 0);
+				}
+				GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
+					.writeTransform(scratchModelView, unitColor, scratchOffset, identityMatrix);
+				renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+				root.render(renderPass, camPos);
+			}
 		}
+	}
+
+	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
+	private static double manhattanToBox(OctreeNode<?> node, Vec3 pos) {
+		return Math.abs(pos.x - Math.clamp(pos.x, node.startX, node.startX + node.side))
+			+ Math.abs(pos.y - Math.clamp(pos.y, node.startY, node.startY + node.side))
+			+ Math.abs(pos.z - Math.clamp(pos.z, node.startZ, node.startZ + node.side));
 	}
 
 	@Override public void close() {

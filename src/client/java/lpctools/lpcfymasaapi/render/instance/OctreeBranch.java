@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
 import lpctools.lpcfymasaapi.render.IVertex;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +33,8 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 			halfSide
 		));
 		Arrays.setAll(renderOrder, i -> i);
+		// 8 个子节点在构造时就全部建好了，所以固定画 8 个（空叶子自己会跳过）
+		renderCount = 8;
 	}
 
 	static int subNodeIndex(boolean x, boolean y, boolean z) {
@@ -50,9 +53,9 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		return subNodeIndex(x >= startX + halfSide, y >= startY + halfSide, z >= startZ + halfSide);
 	}
 
-	@Override public void render(Vec3 cameraPos) {
+	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
 		for(int i = 0; i < renderCount; ++i)
-			subNodes[renderOrder[i]].render(cameraPos);
+			subNodes[renderOrder[i]].render(renderPass, cameraPos);
 	}
 
 	@Override protected boolean hasRunningTask() { return subRunningTaskCount > 0 || thisHasRunningTask; }

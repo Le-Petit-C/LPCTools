@@ -3,6 +3,7 @@ package lpctools.lpcfymasaapi.render.instance;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.IVertex;
@@ -21,8 +22,12 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
-	@Override public void render(Vec3 cameraPos) {
-		// TODO
+	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
+		IndexType indexType = this.indexType;
+		if(vertexBuffer == null || indexBuffer == null || indexType == null) return;
+		renderPass.setVertexBuffer(0, vertexBuffer.slice());
+		renderPass.setIndexBuffer(indexBuffer, indexType.mcType);
+		renderPass.drawIndexed(indexCount, 1, 0, 0, 0);
 	}
 
 	@Override protected boolean hasRunningTask() { return hasRunningTask; }
@@ -79,6 +84,8 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 	boolean hasRunningTask = false;
 	@Nullable GpuBuffer vertexBuffer = null, indexBuffer = null;
 	@Nullable ByteBuffer vertexByteBuffer = null, indexByteBuffer = null;
+	// 当前索引缓冲用的索引类型（顶点数跨过 65536 时会在 SHORT/INT 之间切换），render 时需要交给 GPU
+	@Nullable IndexType indexType = null;
 
 	OctreeLeaf(RenderInstance2 instance, NodeRef<T> thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		super(instance, thisRef, basePoint, startX, startY, startZ, side);
@@ -269,6 +276,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		for(int i = 0; i < elementCount; ++i) shapeElements[i].updateDistanceCache(resortPos);
 		Arrays.sort(shapeElements, 0, elementCount, (e1, e2)->Double.compare(e2.distanceCache, e1.distanceCache));
 		IndexType indexType = IndexType.getFitType(nextVertexIndex);
+		this.indexType = indexType;
 		ByteBuffer indexByteBuffer = getIndexByteBuffer(indexCount * indexType.mcType.bytes);
 		for(int i = 0; i < elementCount; ++i) {
 			var element = shapeElements[i];
