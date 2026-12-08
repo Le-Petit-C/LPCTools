@@ -24,7 +24,8 @@ public class TweakConfigs {
             NoteBlockSignTweaks.noteBlockTweaks,
             NoteBlockSignTweaks.disablePitchClamp,
             RayCastTeleport.rayCastTeleport,
-            FreeAFK.freeAFK
+            FreeAFK.freeAFK,
+            CopyHoveredItem.copyHoveredItem
         );
     }
 }
