@@ -535,4 +535,15 @@ public class AlgorithmUtils {
     public static <T> Iterable<T> iterableWeakReferences(Iterable<WeakReference<T>> iterable) {
         return () -> iteratorWeakReferences(iterable);
     }
+
+    // 二分查找，isBehind.test(obj) 返回“obj是否在目标索引间隙之后”。注意索引间隙表示的是索引对应元素之前、索引对应元素的前一个元素之后的那个“两个元素间的间隙”
+    public static <T> int binarySearch(T[] arr, int startBottom, int startTop, Predicate<? super T> isBehind) {
+        int bottom = startBottom, top = startTop;
+        while (bottom != top) {
+            int mid = (bottom + top) >> 1;
+            if(isBehind.test(arr[mid])) top = mid;
+            else bottom = mid + 1;
+        }
+        return bottom;
+    }
 }

@@ -24,7 +24,7 @@ public class ForLoop extends AbstractScriptWithSubScript implements IControlFlow
 	public final RunMultiple loopBody = new RunMultiple(this, Component.translatable("lpctools.script.suppliers.controlFlowIssue.forLoop.loopBody.name"));
 	public static final String initializationJsonKey = "initialization";
 	public static final String conditionJsonKey = "condition";
-	public static final String updateJsonKey = "update";
+	public static final String updateJsonKey = "prepareUpdate";
 	public static final String loopBodyJsonKey = "loopBody";
 	
 	public ForLoop(IScriptWithSubScript parent) {super(parent);}

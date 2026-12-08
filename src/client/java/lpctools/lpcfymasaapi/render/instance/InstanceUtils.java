@@ -11,9 +11,11 @@ class InstanceUtils {
 	static final int renderRegionCoordShift = 32 - renderRegionSideShift;
 	static final int renderRegionSideLength = 1 << renderRegionCoordShift;
 	static final int minAllowedUpdateTaskPerFrame = 16;
-	static final double minUpdateTan = 0.25;
+	static final double minUpdateSinSq = 0.25;
 	static final String baseLabel = "LPCTools TranslucentQuadsRenderInstance";
 	static final Supplier<String> renderPassLabel = () -> appendLabel("RenderPass");
+	static final Supplier<String> indexBufferLabel = () -> appendLabel("IndexBuffer");
+	static final Supplier<String> vertexBufferLabel = () -> appendLabel("VertexBuffer");
 	static final Object2ObjectOpenHashMap<RenderOption, RenderInstance2> renderInstances = new Object2ObjectOpenHashMap<>();
 	public static boolean reorganizationDistanced = false;
 
@@ -24,26 +26,26 @@ class InstanceUtils {
 		return ((((long)(z >>> sideShift) << coordShift) | (y >>> sideShift)) << coordShift) | (x >>> sideShift);
 	}
 
-	static int breakLimit(Vec3 camPos, OctreeNode node) {
+	static int breakLimit(Vec3 camPos, OctreeNode<?> node) {
 		if(reorganizationDistanced) {
 			double distanceSquared = camPos.distanceToSqr(
 				Math.clamp(camPos.x, node.startX, node.startX + node.side),
 				Math.clamp(camPos.y, node.startY, node.startY + node.side),
 				Math.clamp(camPos.z, node.startZ, node.startZ + node.side)
 			);
-			return (int)(1024 + Math.round(distanceSquared / 16));
+			return 1024 + (int)Math.round(distanceSquared / 16);
 		}
 		else return 1024;
 	}
 
-	static int mergeLimit(Vec3 camPos, OctreeNode node) {
+	static int mergeLimit(Vec3 camPos, OctreeNode<?> node) {
 		if(reorganizationDistanced) {
 			double distanceSquared = camPos.distanceToSqr(
 				Math.clamp(camPos.x, node.startX, node.startX + node.side),
 				Math.clamp(camPos.y, node.startY, node.startY + node.side),
 				Math.clamp(camPos.z, node.startZ, node.startZ + node.side)
 			);
-			return (int) (512 + Math.round(distanceSquared / 16));
+			return 64 + (int) Math.round(distanceSquared / 16);
 		}
 		else return 512;
 	}

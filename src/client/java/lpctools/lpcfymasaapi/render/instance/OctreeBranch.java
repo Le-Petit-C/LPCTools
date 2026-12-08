@@ -1,24 +1,36 @@
 package lpctools.lpcfymasaapi.render.instance;
 
+import com.mojang.blaze3d.systems.CommandEncoder;
 import lpctools.lpcfymasaapi.render.IVertex;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 // TODO shapeCount
 class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
-	final OctreeNodeContainer[] subNodes = new OctreeNodeContainer[8];
+	final OctreeNode<?>[] subNodes = new OctreeNode[8];
 	final int[] renderOrder = new int[8];
-	@Nullable Shape[] shapesToAdd, shapesToRemove;
+	int renderCount = 0;
+	boolean shouldUpdateStatistics = false;
 	int shapeCount = 0;
+	boolean thisHasRunningTask;
+	int subRunningTaskCount;
 
-	OctreeBranch(OctreeNode<T> parent, Vec3 basePoint, int startX, int startY, int startZ, int side) {
-		super(parent, basePoint, startX, startY, startZ, side);
-		Arrays.setAll(subNodes, _ -> new OctreeNodeContainer<>());
+	OctreeBranch(RenderInstance2 instance, NodeRef<T> thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+		super(instance, thisRef, basePoint, startX, startY, startZ, side);
+		int halfSide = side >> 1;
+		Arrays.setAll(subNodes, i -> new OctreeLeaf<>(
+			renderInstance, new BranchSubNodeRef(i), basePoint,
+			startX + (((i & 1) == 0) ? 0 : halfSide),
+			startY + (((i & 2) == 0) ? 0 : halfSide),
+			startZ + (((i & 4) == 0) ? 0 : halfSide),
+			halfSide
+		));
 		Arrays.setAll(renderOrder, i -> i);
 	}
 
@@ -38,50 +50,24 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		return subNodeIndex(x >= startX + halfSide, y >= startY + halfSide, z >= startZ + halfSide);
 	}
 
-	OctreeNode<T> getOrCreate(int index) {
-		OctreeNode<T> prev = subNodes[index].getNode();
-		if (prev != null) return prev;
-		int halfSide = side >> 1;
-		subNodes[index].setNode(new OctreeLeaf(this, basePoint,
-			startX + ((index & 1) != 0 ? halfSide : 0),
-			startY + ((index & 2) != 0 ? halfSide : 0),
-			startZ + ((index & 4) != 0 ? halfSide : 0),
-			halfSide));
-		return subNodes[index].getNode();
-	}
-
 	@Override public void render(Vec3 cameraPos) {
-		for (OctreeNodeContainer<T> nodeContainer : subNodes) {
-			var node = nodeContainer.getNode();
-			if (node != null) node.render(cameraPos);
-		}
+		for(int i = 0; i < renderCount; ++i)
+			subNodes[renderOrder[i]].render(cameraPos);
 	}
 
-	@Override public void giveOutAllShapes(ShapeRefList list) {
-		for(var sub : subNodes) {
-			var node = sub.getNode();
-			if(node != null) node.giveOutAllShapes(list);
-		}
+	@Override protected boolean hasRunningTask() { return subRunningTaskCount > 0 || thisHasRunningTask; }
+
+	@Override protected int shapeCount() {
+		tryUpdateStatistics();
+		return shapeCount;
 	}
 
-	@Override public Runnable update(Vec3 cameraPos) {
-		// Branch 触发了 update 只能是触发了 merge 的情况
-		OctreeLeaf newOne = new OctreeLeaf(parent, basePoint, startX, startY, startZ, side);
-		for(var sub : subNodes) {
-			var node = sub.getNode();
-			if(node != null) {
-
-			}
-		}
-	}
-
-	@Override public void prepare(OctreeNodeContainer<T> me, Vec3 cameraPos
-		, ArrayList<ShapeRefImpl> toAdd, int addStartIndex, int addEndIndex
-		, ArrayList<ShapeRefImpl> toRemove, int removeStartIndex, int removeEndIndex
+	@Override public void prepare(Vec3 cameraPos
+		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<OctreeNode<T>> taskHeap) {
-		if(hasRunningTask) return;
+		if(hasRunningTask()) return;
 		updateDistanceCache(cameraPos);
-		if(shapeCount < InstanceUtils.mergeLimit(cameraPos, this)) {
+		if(shapeCount() < InstanceUtils.mergeLimit(cameraPos, this)) {
 			taskHeap.add(1, this);
 		}
 		else {
@@ -92,5 +78,34 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 				// TODO 更新 renderOrder
 			}
 		}
+	}
+
+	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos) {
+		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
+		OctreeLeaf newOne = new OctreeLeaf(parent, basePoint, startX, startY, startZ, side);
+		for(var sub : subNodes) {
+			var node = sub.getNode();
+			if(node != null) {
+
+			}
+		}
+		return null;
+	}
+
+	private void tryUpdateStatistics() {
+		if(!shouldUpdateStatistics) return;
+		shapeCount = 0;
+		for(OctreeNode<?> node : subNodes) {
+			shapeCount += node.shapeCount();
+		}
+	}
+
+	private class BranchSubNodeRef implements NodeRef<T> {
+		final int index;
+		BranchSubNodeRef(int index) { this.index = index; }
+
+		@Override public void setNode(OctreeNode<T> node) { subNodes[index] = node; }
+		@Override public void notifyChanged() { shouldUpdateStatistics = true; }
+		@Override public RenderInstance2 getInstance() { return thisRef.getInstance(); }
 	}
 }

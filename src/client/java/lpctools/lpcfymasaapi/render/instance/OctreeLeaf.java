@@ -1,74 +1,354 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderSystem;
+import lpctools.lpcfymasaapi.render.IPositionVertex;
+import lpctools.lpcfymasaapi.render.IVertex;
+import lpctools.util.AlgorithmUtils;
+import lpctools.util.data.minecraft.Vector3dEx;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
-import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
+import org.lwjgl.system.MemoryUtil;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-class OctreeLeaf extends OctreeNode {
-	final ShapeRefList list = new ShapeRefList();
-	final ShapeRefList thenToAdd = new ShapeRefList();
-	final Vector3f lastResortPos = new Vector3f();
-	final Vector3f lastResortDirection = new Vector3f();
-	GpuBuffer vertexBuffer = null, indexBuffer = null;
-
-	OctreeLeaf(@Nullable OctreeNode parent, Vec3 basePoint, int startX, int startY, int startZ, int side) {
-		super(parent, basePoint, startX, startY, startZ, side);
-	}
-
-	@Override public void addShape(ShapeRefImpl shape) {
-		shape.moveToList(thenToAdd);
-	}
-
+class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 	@Override public void render(Vec3 cameraPos) {
 		// TODO
 	}
 
-	@Override public void giveOutAllShapes(ShapeRefList list) {
-		while(!this.list.isEmpty()) this.list.getLast().moveToList(list);
-		while (!thenToAdd.isEmpty()) thenToAdd.getLast().moveToList(list);
-	}
+	@Override protected boolean hasRunningTask() { return hasRunningTask; }
 
-	@Override public Runnable update(Vec3 cameraPos) {
-		// TODO
-	}
+	@Override protected int shapeCount() { return shapeCount; }
 
-	@Override public void prepare(OctreeNodeContainer me, Vec3 cameraPos
-		, ArrayList<ShapeRefImpl> toAdd, int addStartIndex, int addEndIndex
-		, ArrayList<ShapeRefImpl> toRemove, int removeStartIndex, int removeEndIndex
-		, PrioritizedConsumer<OctreeNode> taskHeap) {
+	@Override public void prepare(Vec3 cameraPos
+		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
+		, PrioritizedConsumer<OctreeNode<T>> taskHeap) {
 		updateDistanceCache(cameraPos);
-		if(!thenToAdd.isEmpty()) taskHeap.add(1, this);
+		for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
+		if(hasRunningTask) return;
+		int modifiedSize = thenToChange.size();
+		if(modifiedSize != 0) taskHeap.add(modifiedSize, this);
 		else {
-			// TODO 根据 lastResort 和 cameraPos 数据计算是否需要 resort 以及 resort 的优先级
+			double dx = cameraPos.x - startX - lastResortPos.x, dxSq = dx * dx;
+			double dy = cameraPos.y - startY - lastResortPos.y, dySq = dy * dy;
+			double dz = cameraPos.z - startZ - lastResortPos.z, dzSq = dz * dz;
+			double oppSideSq
+				= ((lastResortPos.x == 0 && dx <= 0) || (lastResortPos.x == side && dx >= 0) ? 0 : dxSq)
+				+ ((lastResortPos.y == 0 && dy <= 0) || (lastResortPos.y == side && dy >= 0) ? 0 : dySq)
+				+ ((lastResortPos.z == 0 && dz <= 0) || (lastResortPos.z == side && dz >= 0) ? 0 : dzSq);
+			if(oppSideSq != 0) {
+				double sinSquare = oppSideSq / (dxSq + dySq + dzSq);
+				if(sinSquare >= InstanceUtils.minUpdateSinSq) taskHeap.add(sinSquare, this);
+			}
 		}
 	}
 
-	private Runnable resort(Vec3 cameraPos) {
-		Vector3d projectedPos = new Vector3d();
-		projectedPos.set(
+	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos) {
+		hasRunningTask = true;
+		thisRef.notifyChanged();
+		UpdateData updateData = new UpdateData(cameraPos, thenToChange);
+		thenToChange = new ShapeRefList();
+		return ()->updateAsync(updateData);
+	}
+
+	@Override public void close() {
+		vertexBuffer = tryClose(vertexBuffer);
+		indexBuffer = tryClose(indexBuffer);
+		vertexByteBuffer = tryClose(vertexByteBuffer);
+		indexByteBuffer = tryClose(indexByteBuffer);
+	}
+
+	ShapeRefImpl[] arrangedShapes = new ShapeRefImpl[0];
+	IPositionVertex[] arrangedVertices = new IPositionVertex[0];
+	ShapeRefImpl.ShapeElement[] shapeElements = new ShapeRefImpl.ShapeElement[0];
+	int shapeCount = 0, firstUnusedShapeIndex = 0, nextShapeIndex = 0;
+	int vertexCount = 0, firstUnusedVertexIndex = 0, nextVertexIndex = 0;
+	int elementCount = 0, indexCount = 0;
+	int minNotRebuiltVertexIndex = 0;
+	final Vector3dEx lastResortPos = new Vector3dEx();
+	ShapeRefList thenToChange = new ShapeRefList();
+	boolean hasRunningTask = false;
+	@Nullable GpuBuffer vertexBuffer = null, indexBuffer = null;
+	@Nullable ByteBuffer vertexByteBuffer = null, indexByteBuffer = null;
+
+	OctreeLeaf(RenderInstance2 instance, NodeRef<T> thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+		super(instance, thisRef, basePoint, startX, startY, startZ, side);
+	}
+
+	private static ByteBuffer ensureCapacity(@Nullable ByteBuffer oldBuffer, int capacity) {
+		if(oldBuffer == null) return MemoryUtil.memAlloc(Math.max(capacity, 64));
+		else if(oldBuffer.capacity() < capacity) {
+			int newSize = Math.max(oldBuffer.capacity() << 1, capacity);
+			MemoryUtil.memFree(oldBuffer);
+			return MemoryUtil.memAlloc(newSize);
+		}
+		else return oldBuffer.clear();
+	}
+
+	private ByteBuffer getVertexByteBuffer(int requiredSize) {
+		return vertexByteBuffer = ensureCapacity(vertexByteBuffer, requiredSize);
+	}
+
+	private ByteBuffer getIndexByteBuffer(int requiredSize) {
+		return indexByteBuffer = ensureCapacity(indexByteBuffer, requiredSize);
+	}
+
+	private record UpdateData(Vec3 cameraPos, ShapeRefList thenToChange) {}
+
+	private int nextShapeIndex(int currentIndex) {
+		int k = currentIndex;
+		while(++k < arrangedShapes.length) {
+			ShapeRefImpl ref = arrangedShapes[k];
+			if(ref != null) break;
+		}
+		return k;
+	}
+
+	private int shapeStartVertexIndex(int k) {
+		if(k < arrangedShapes.length) return arrangedShapes[k].startVertexIndex;
+		else return arrangedVertices.length;
+	}
+
+	// should be called only from updateAsync
+	private int addVertex(IPositionVertex vertex) {
+		if(arrangedVertices.length == nextVertexIndex) {
+			int indexInNewList, indexInOldList, nextShapeIndex;
+			IPositionVertex[] newList;
+			if(((vertexCount - firstUnusedVertexIndex) << 1) > arrangedVertices.length - firstUnusedVertexIndex) {
+				indexInNewList = indexInOldList = 0;
+				newList = new IPositionVertex[Math.max(arrangedVertices.length << 1, 16)];
+				nextShapeIndex = nextShapeIndex(-1);
+			}
+			else {
+				indexInNewList = firstUnusedVertexIndex;
+				indexInOldList = firstUnusedVertexIndex + 1;
+				newList = arrangedVertices;
+				nextShapeIndex = AlgorithmUtils.binarySearch(arrangedShapes, 0, firstUnusedShapeIndex, ref -> ref.startVertexIndex >= firstUnusedVertexIndex);
+				while (nextShapeIndex < arrangedShapes.length && (arrangedShapes[nextShapeIndex] == null || arrangedShapes[nextShapeIndex].startVertexIndex < firstUnusedVertexIndex)) ++nextShapeIndex;
+			}
+			int nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex);
+			for(; indexInOldList < arrangedVertices.length; ++indexInOldList) {
+				var r = arrangedVertices[indexInOldList];
+				if(r != null) {
+					if(indexInOldList == nextShapeFirstVertexIndex) {
+						arrangedShapes[nextShapeIndex].startVertexIndex = indexInNewList;
+						nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex = nextShapeIndex(nextShapeIndex));
+					}
+					arrangedVertices[indexInOldList] = null;
+					newList[indexInNewList++] = r;
+				}
+			}
+			arrangedVertices = newList;
+			minNotRebuiltVertexIndex = Math.min(minNotRebuiltVertexIndex, firstUnusedVertexIndex);
+			firstUnusedVertexIndex = nextVertexIndex = indexInNewList;
+		}
+		++vertexCount;
+		arrangedVertices[nextVertexIndex] = vertex;
+		return nextVertexIndex++;
+	}
+	private void addElement(ShapeRefImpl.ShapeElement element) {
+		if(elementCount == shapeElements.length)
+			shapeElements = Arrays.copyOf(shapeElements, Math.max(shapeElements.length << 1, 16));
+		shapeElements[element.order = elementCount++] = element;
+		indexCount += element.baseIndices.length;
+	}
+	private void addShape(ShapeRefImpl ref) {
+		if(arrangedShapes.length == nextShapeIndex) {
+			ShapeRefImpl[] newList;
+			int indexInNewList, indexInOldList;
+			if(((shapeCount - firstUnusedShapeIndex) << 1) > arrangedShapes.length - firstUnusedShapeIndex) {
+				indexInNewList = indexInOldList = 0;
+				newList = new ShapeRefImpl[Math.max(arrangedShapes.length << 1, 16)];
+			}
+			else {
+				indexInNewList = firstUnusedShapeIndex;
+				indexInOldList = firstUnusedShapeIndex + 1;
+				newList = arrangedShapes;
+			}
+			for (; indexInOldList < arrangedShapes.length; ++indexInOldList) {
+				var r = arrangedShapes[indexInOldList];
+				if (r != null) {
+					arrangedShapes[indexInOldList] = null;
+					newList[indexInNewList++] = r;
+				}
+			}
+			arrangedShapes = newList;
+			firstUnusedShapeIndex = nextShapeIndex = indexInNewList;
+		}
+		++shapeCount;
+		arrangedShapes[nextShapeIndex++] = ref;
+		var vertices = ref.shape.vertices;
+		ref.startVertexIndex = addVertex(vertices[0]);
+		for(int i = 1; i < vertices.length; ++i) addVertex(vertices[i]);
+		for(var element : ref.elements) addElement(element);
+	}
+	private void removeElement(ShapeRefImpl.ShapeElement element) {
+		// assert shapeElements[element.order] == element;
+		(shapeElements[element.order] = shapeElements[--elementCount]).order = element.order;
+		// 这句需要吗？ ...还是置空方便GC回收吧
+		shapeElements[elementCount] = null;
+
+		indexCount -= element.baseIndices.length;
+	}
+	private void removeShape(ShapeRefImpl ref) {
+		// assert arrangedShapes[ref.indexInList] == ref;
+		--shapeCount;
+		arrangedShapes[ref.indexInList] = null;
+		int numVertices = ref.shape.vertices.length;
+		vertexCount -= numVertices;
+		for(int i = 0; i < numVertices; ++i) arrangedVertices[ref.startVertexIndex + i] = null;
+		firstUnusedShapeIndex = Math.min(firstUnusedShapeIndex, ref.indexInList);
+		firstUnusedVertexIndex = Math.min(firstUnusedVertexIndex, ref.startVertexIndex);
+		for(var element : ref.elements) removeElement(element);
+	}
+
+	Consumer<CommandEncoder> updateAsync(UpdateData data) {
+		for(ShapeRefImpl ref : data.thenToChange) {
+			if(ref.indexInList == -1) addShape(ref);
+			else removeShape(ref);
+		}
+		boolean needBreak;
+		if(side != 1) {
+			int breakLimit = InstanceUtils.breakLimit(data.cameraPos, this);
+			needBreak = shapeCount > breakLimit;
+		}
+		else needBreak = false;
+		if(needBreak) {
+			ArrayList<ShapeRefImpl> toChange = new ArrayList<>(shapeCount);
+			for(var ref : arrangedShapes) {
+				if(ref != null) {
+					toChange.add(ref);
+					ref.indexInList = -1;
+				}
+			}
+			// assert toChange.size() == shapeCount;
+			OctreeBranch<T> newNode = new OctreeBranch<>(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
+			ArrayList<Consumer<CommandEncoder>> subUpdates = new ArrayList<>();
+			newNode.prepare(data.cameraPos, toChange, 0, shapeCount,
+				(_, node) -> subUpdates.add(node.prepareUpdate(data.cameraPos).get()));
+			return encoder->completeBreak(encoder, newNode, subUpdates);
+		}
+		else if(data.thenToChange.isEmpty()) return resort(data.cameraPos);
+		else return rebuild(data.cameraPos);
+	}
+
+	void completeBreak(CommandEncoder encoder, OctreeBranch<T> newNode, ArrayList<Consumer<CommandEncoder>> subUpdates) {
+		thisRef.setNode(newNode);
+		for(var ref : thenToChange) renderInstance.shapeRefChanged(ref);
+		for(Consumer<CommandEncoder> task : subUpdates) task.accept(encoder);
+		thisRef.notifyChanged();
+		close();
+	}
+
+	private Consumer<CommandEncoder> resort(Vec3 cameraPos) {
+		if(elementCount == 0) return _ -> hasRunningTask = false;
+		Vector3d resortPos = new Vector3d();
+		resortPos.set(
 			Math.clamp(cameraPos.x, startX, startX + side),
 			Math.clamp(cameraPos.y, startY, startY + side),
 			Math.clamp(cameraPos.z, startZ, startZ + side)
 		);
-		Vector3d directionVector = new Vector3d(cameraPos.x, cameraPos.y, cameraPos.z);
-		directionVector.sub(projectedPos);
-		if(directionVector.x == 0 && directionVector.y == 0 && directionVector.z == 0) {
+		// TODO: 这里的“算距离 + 排序”可以优化成键内联（key inlining）形式
+		//  现在 updateDistanceCache 要顺引用跳到 ShapeElement 里写 distanceCache，排序时再跳一次读它，
+		//  且 Arrays.sort(Object[], comparator) 走 TimSort（每次调用分配临时数组，也没法做键内联）。
+		//  实测 1024 个元素时比 packed long + Arrays.sort(long[]) 慢 3~4 倍，“几乎有序”时更明显。
+		//  优化方案：下面这一遍直接算出定点键，打包成 (key << 32 | elementIndex) 写进复用的 long[]，
+		//  升序排序即“远到近”（键取 MAX_KEY - key，或用负数）。
+		//  键 key = Σ σₖ·(eₖ − boxMinₖ)：纯八分区（相机三轴都在盒外）时与相机无关、可缓存复用，
+		//  某轴落在跨度内时该轴要改用 |eₖ − cₖ|。1/262144 格分辨率下 key 只占 31 位，元素索引 20 位足够。
+		//  等其余部分都完成后再做，先保证功能正确。
+		for(int i = 0; i < elementCount; ++i) shapeElements[i].updateDistanceCache(resortPos);
+		Arrays.sort(shapeElements, 0, elementCount, (e1, e2)->Double.compare(e2.distanceCache, e1.distanceCache));
+		IndexType indexType = IndexType.getFitType(nextVertexIndex);
+		ByteBuffer indexByteBuffer = getIndexByteBuffer(indexCount * indexType.mcType.bytes);
+		for(int i = 0; i < elementCount; ++i) {
+			var element = shapeElements[i];
+			element.order = i;
+			int base = element.shape.startVertexIndex;
+			for(int s : element.baseIndices)
+				indexType.nextIndex(indexByteBuffer, base + s);
+		}
+		indexByteBuffer.flip();
+		return encoder -> completeResort(encoder, indexByteBuffer, resortPos);
+	}
 
+	private void completeResort(CommandEncoder encoder, ByteBuffer indexByteBuffer, Vector3d resortPos) {
+		hasRunningTask = false;
+		lastResortPos.set(resortPos).sub(startX, startY, startZ);
+		if(indexBuffer == null || indexBuffer.size() < indexByteBuffer.limit()) {
+			tryClose(indexBuffer);
+			indexBuffer = RenderSystem.getDevice().createBuffer(
+				InstanceUtils.indexBufferLabel,
+				GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST,
+				indexByteBuffer.capacity());
+		}
+		encoder.writeToBuffer(indexBuffer.slice(0, indexByteBuffer.limit()), indexByteBuffer);
+	}
+
+	private Consumer<CommandEncoder> rebuild(Vec3 cameraPos) {
+		Consumer<CommandEncoder> resortTask = resort(cameraPos);
+		int sizePerVertex = renderInstance.sizePerVertex();
+		int fullSize = arrangedVertices.length * sizePerVertex;
+		if(fullSize == 0) return resortTask;
+		else if(vertexBuffer != null && fullSize == vertexBuffer.size()) {
+			int start = minNotRebuiltVertexIndex, limit = nextVertexIndex;
+			if(start == limit) return resortTask;
+			int requiredSize = (limit - start) * renderInstance.sizePerVertex();
+			ByteBuffer vertexByteBuffer = getVertexByteBuffer(requiredSize);
+			for(int i = start; i < limit; ++i) {
+				var vertex = arrangedVertices[i];
+				if(vertex != null) vertex.putBytesRelatively(vertexByteBuffer, basePoint);
+				else vertexByteBuffer.put(renderInstance.emptyBytes());
+			}
+			vertexByteBuffer.flip();
+			minNotRebuiltVertexIndex = nextVertexIndex;
+			GpuBufferSlice slice = vertexBuffer.slice((long)start * sizePerVertex, requiredSize);
+			return encoder -> completeRebuildNoGrow(encoder, resortTask, vertexByteBuffer, slice);
 		}
 		else {
-			directionVector.normalize();
+			ByteBuffer vertexByteBuffer = getVertexByteBuffer(fullSize);
+			for (IPositionVertex vertex : arrangedVertices) {
+				if (vertex != null) vertex.putBytesRelatively(vertexByteBuffer, basePoint);
+				else vertexByteBuffer.put(renderInstance.emptyBytes());
+			}
+			vertexByteBuffer.flip();
+			minNotRebuiltVertexIndex = nextVertexIndex;
+			return encoder -> completeRebuildWithGrow(encoder, resortTask, vertexByteBuffer);
 		}
 	}
 
-	private Runnable breakApart(OctreeNodeContainer me, Vec3 cameraPos) {
-		OctreeBranch branch = new OctreeBranch(basePoint, startX, startY, startZ, side);
-		ArrayList<Runnable> uploadTasks = new ArrayList<>(8);
-		for(var shape : list) branch.addShape(shape);
-		branch.prepare(me, cameraPos, (_, task, _) -> uploadTasks.add(task.get()));
-		return () -> uploadTasks.forEach(Runnable::run);
+	private void completeRebuildNoGrow(CommandEncoder encoder, Consumer<CommandEncoder> resortTask, ByteBuffer vertexByteBuffer, GpuBufferSlice slice) {
+		encoder.writeToBuffer(slice, vertexByteBuffer);
+		resortTask.accept(encoder);
+	}
+
+	private void completeRebuildWithGrow(CommandEncoder encoder, Consumer<CommandEncoder> resortTask, ByteBuffer vertexByteBuffer) {
+		tryClose(vertexBuffer);
+		vertexBuffer = RenderSystem.getDevice().createBuffer(
+			InstanceUtils.vertexBufferLabel,
+			GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
+			vertexByteBuffer.limit());
+		completeRebuildNoGrow(encoder, resortTask, vertexByteBuffer, vertexBuffer.slice());
+	}
+
+	@Contract("_->null")
+	private static GpuBuffer tryClose(@Nullable GpuBuffer gpuBuffer) {
+		if(gpuBuffer != null) gpuBuffer.close();
+		return null;
+	}
+
+	@Contract("_->null")
+	private static ByteBuffer tryClose(@Nullable ByteBuffer byteBuffer) {
+		if(byteBuffer != null) MemoryUtil.memFree(byteBuffer);
+		return null;
 	}
 }

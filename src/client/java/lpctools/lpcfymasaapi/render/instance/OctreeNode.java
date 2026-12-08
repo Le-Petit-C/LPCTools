@@ -1,28 +1,35 @@
 package lpctools.lpcfymasaapi.render.instance;
 
+import com.mojang.blaze3d.systems.CommandEncoder;
 import lpctools.lpcfymasaapi.render.IVertex;
+import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static lpctools.util.MathUtils.square;
 
-abstract class OctreeNode<T extends IVertex> {
-	protected @Nullable OctreeNode<T> parent;
+abstract class OctreeNode<T extends IVertex> implements QuietAutoCloseable {
+	protected final RenderInstance2 renderInstance;
+	protected final NodeRef<T> thisRef;
 	protected final Vec3 basePoint;
 	protected final int startX, startY, startZ, side;
-	protected volatile boolean hasRunningTask = false;
 	double distanceSquaredCache;
 	boolean updateTaskSubmitted = false;
 
-	public abstract void prepare(OctreeNodeContainer<T> me, Vec3 cameraPos
-		, ArrayList<ShapeRefImpl> toAdd, int addStartIndex, int addEndIndex
-		, ArrayList<ShapeRefImpl> toRemove, int removeStartIndex, int removeEndIndex
+	protected abstract int shapeCount();
+	public abstract void prepare(Vec3 cameraPos
+		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<OctreeNode<T>> taskHeap);
 	public abstract void render(Vec3 cameraPos);
-	public abstract void giveOutAllShapes(ShapeRefList list);
-	public abstract Runnable update(Vec3 cameraPos);
+	protected abstract boolean hasRunningTask();
+	// prepareUpdate 不一定会在主线程被调用，但是保证被调用时 prepare & render 不会在被调用
+	// 进行一些准备后返回一个 Supplier<Runnable>
+	// supplier.get() 在异步线程中被调用，可以异步准备数据
+	// 最后得到的 runnable 会被在主线程中调用进行收尾
+	public abstract Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos);
 
 	public boolean isIn(double x, double y, double z) {
 		return x >= startX && x < startX + side
@@ -37,8 +44,18 @@ abstract class OctreeNode<T extends IVertex> {
 		distanceSquaredCache = square(cameraPos.x - x) + square(cameraPos.y - y) + square(cameraPos.z - z);
 	}
 
-	OctreeNode(@Nullable OctreeNode parent, Vec3 basePoint, int startX, int startY, int startZ, int side) {
-		this.parent = parent;
+	// 一个“节点引用”，用于控制自己在父节点中的状态。
+	// 因此子节点无需分开判断自己是否是根节点、自己在父节点中的位置等一系列内容，调用提供的接口方法即可
+	interface NodeRef<T extends IVertex> {
+		// 使用新的节点替换自己，在 break 或 merge 之后调用
+		void setNode(OctreeNode<T> node);
+		// 告诉父节点自己的状态发生了改变，需要更新父节点状态，包括形状数和“运行中”标签
+		void notifyChanged();
+	}
+
+	OctreeNode(RenderInstance2 renderInstance, NodeRef<T> thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+		this.renderInstance = renderInstance;
+		this.thisRef = thisRef;
 		this.basePoint = basePoint;
 		this.startX = startX;
 		this.startY = startY;

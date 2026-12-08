@@ -29,18 +29,27 @@ import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreMainRender, IRenderCallback {
 	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
 	private final RenderOption renderOption;
-	private final ShapeRefList shapesToAdd = new ShapeRefList();
+	private final ShapeRefList shapesToChange = new ShapeRefList();
 	private final ArrayList<CompletableFuture<RenderTask>> renderPrepareTasks = new ArrayList<>();
 	private final RenderPreparer preparer = new RenderPreparer(this);
 	private @Nullable CompletableFuture<CompletableFuture<Void>> renderPrepareScheduleTask;
+	private final byte[] emptyBytes;
+
+	public int sizePerVertex() { return emptyBytes.length; }
+	byte[] emptyBytes() { return emptyBytes; }
 
 	public ShapeReference addShape(Shape<? extends IPositionVertex> shape) {
-		var shapeRef = new ShapeRefImpl(shape);
-		shapeRef.moveToList(shapesToAdd);
+		var shapeRef = new ShapeRefImpl(shape, this);
+		shapeRefChanged(shapeRef);
 		return shapeRef;
 	}
 
-	public RenderInstance2(RenderOption renderOption) { this.renderOption = renderOption; }
+	void shapeRefChanged(ShapeRefImpl ref) { shapesToChange.add(ref); }
+
+	public RenderInstance2(RenderOption renderOption) {
+		this.renderOption = renderOption;
+		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
+	}
 
 	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
 		if(renderPrepareScheduleTask != null) {
