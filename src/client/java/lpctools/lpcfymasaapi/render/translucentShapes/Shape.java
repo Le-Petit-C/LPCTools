@@ -2,6 +2,7 @@ package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.IVertex;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
 import lpctools.util.DataUtils;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
@@ -16,7 +17,7 @@ import java.util.function.Function;
  * 虽然被声明为 {@code final}，但它们引用的是<strong>可变对象</strong>（{@code Vector3d}、顶点对象、数组内容），
  * 因此"final"并不代表不可变。</p>
  *
- * <p><strong>注册后视为不可变：</strong>一旦通过 {@code ShapeRegister.register(...)} / {@code RenderInstance.addShape(...)}
+ * <p><strong>注册后视为不可变：</strong>一旦通过 {@code ShapeRegister.register(...)} / {@code RenderInstance2.addShape(...)}
  * 注册进渲染器，渲染器只会<em>读取</em>这些字段（构建顶点/索引缓冲、按中心排序），并在后台线程上访问它们。
  * 调用方不得在注册后原地修改形状内容（如 {@code Quad.update()}、{@code Line.updateCenter()}、顶点 setter）。
  * 想修改形状时，请 {@code remove} 旧实例后重新注册一个新实例（可复用 {@code Quad(Quad)} 克隆构造器创建副本）。</p>
@@ -41,7 +42,7 @@ public class Shape<T extends IVertex> {
 	}
 	
 	protected static <T extends Shape<? extends IPositionVertex>> ShapeRegister<T>
-	genShapeRegister(RenderInstance renderInstance) {
+	genShapeRegister(RenderInstance2 renderInstance) {
 		return new ShapeRegister<>(renderInstance);
 	}
 	

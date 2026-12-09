@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.PositionColorVertex;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
 import org.joml.Vector3d;
 
 // 平行四边形，逆时针方向定为base->base+u->base+u+v->base+v
@@ -43,6 +44,6 @@ public class Quad extends PositionedShape<PositionColorVertex> {
 	public Quad(Quad quad) {this(new Vector3d(quad.base), new Vector3d(quad.u), new Vector3d(quad.v), quad.color);}
 	
 	public static ShapeRegister<Quad> register(boolean xrays){
-		return genShapeRegister(RenderInstance.defaultRenderInstance(false, xrays));
+		return genShapeRegister(RenderInstance2.defaultRenderInstance(false, xrays));
 	}
 }

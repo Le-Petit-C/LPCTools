@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.render.instance;
 
+import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
@@ -9,8 +10,10 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import lpctools.generic.GenericUtils;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
+import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
 import lpctools.lpcfymasaapi.render.translucentShapes.IRenderCallback;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderOption;
+import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.util.javaex.QuietAutoCloseable;
@@ -65,9 +68,24 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), p -> new ShapeRefList()).add(ref);
 	}
 
-	public RenderInstance2(RenderOption renderOption) {
+	private RenderInstance2(RenderOption renderOption) {
 		this.renderOption = renderOption;
 		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
+		Registries.PRE_MAIN.register(this);
+		renderOption.timing().register(this, true);
+	}
+
+	public static RenderInstance2 getRenderInstance(RenderOption renderOption) {
+		return renderInstances.computeIfAbsent(renderOption, RenderInstance2::new);
+	}
+
+	// 与旧 RenderInstance.defaultRenderInstance 的参数保持一致：
+	// timing 决定 render() 在半透明地形前还是最后执行，modelOffsetOntoMatrix 决定顶点偏移走矩阵还是 uniform
+	public static RenderInstance2 defaultRenderInstance(boolean isLine, boolean depthless) {
+		return getRenderInstance(new RenderOption(
+			LPCRenderPipelines.positionColorPipeline(isLine, depthless),
+			depthless ? RenderTiming.END_MAIN : RenderTiming.BEFORE_TRANSLUCENT,
+			true, ImmutableSet.of()));
 	}
 
 	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
@@ -138,7 +156,12 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	}
 
 	@Override public void close() {
-
+		Registries.PRE_MAIN.unregister(this);
+		renderOption.timing().unregister(this);
+		if(renderInstances.get(renderOption) == this) renderInstances.remove(renderOption);
+		for(OctreeNode<?> node : renderOctrees.values())
+			if(node != null) node.close();
+		renderOctrees.clear();
 	}
 
 	final Long2ObjectOpenHashMap<OctreeNode<?>> renderOctrees = new Long2ObjectOpenHashMap<>();

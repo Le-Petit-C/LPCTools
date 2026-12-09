@@ -1,17 +1,18 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
+import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
 import lpctools.util.javaex.QuietAutoCloseable;
 
 import java.util.ArrayList;
 
 public class TranslucentShapes implements QuietAutoCloseable {
-	private final RenderInstance renderInstance;
+	private final RenderInstance2 renderInstance;
 	
 	private final ArrayList<ShapeReference> referredShapes = new ArrayList<>();
 	
-	TranslucentShapes(RenderInstance renderInstance) { this.renderInstance = renderInstance; }
-	@SuppressWarnings("unused") public TranslucentShapes(RenderOption renderOption) { this(RenderInstance.getRenderInstance(renderOption)); }
-	public TranslucentShapes(boolean isLine, boolean depthless) { this(RenderInstance.defaultRenderInstance(isLine, depthless)); }
+	TranslucentShapes(RenderInstance2 renderInstance) { this.renderInstance = renderInstance; }
+	@SuppressWarnings("unused") public TranslucentShapes(RenderOption renderOption) { this(RenderInstance2.getRenderInstance(renderOption)); }
+	public TranslucentShapes(boolean isLine, boolean depthless) { this(RenderInstance2.defaultRenderInstance(isLine, depthless)); }
 	public void addQuad(Quad quad, boolean clone) { referredShapes.add(renderInstance.addShape(clone ? new Quad(quad) : quad)); }
 	public void addQuad(double baseX, double baseY, double baseZ, double uX, double uY, double uZ, double vX, double vY, double vZ, int color) {
 		addQuad(new Quad(baseX, baseY, baseZ, uX, uY, uZ, vX, vY, vZ, color), false);

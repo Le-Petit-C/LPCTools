@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.PositionColorLineWidthVertex;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
 import org.joml.Vector3d;
 
 public class Line extends PositionedShape<PositionColorLineWidthVertex> {
@@ -23,6 +24,6 @@ public class Line extends PositionedShape<PositionColorLineWidthVertex> {
 	}
 	
 	public static ShapeRegister<Line> register(boolean xrays) {
-		return genShapeRegister(RenderInstance.defaultRenderInstance(true, xrays));
+		return genShapeRegister(RenderInstance2.defaultRenderInstance(true, xrays));
 	}
 }

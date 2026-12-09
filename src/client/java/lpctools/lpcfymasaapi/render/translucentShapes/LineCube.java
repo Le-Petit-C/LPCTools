@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.PositionColorLineWidthVertex;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
 import net.minecraft.core.BlockPos;
 import org.joml.Vector3d;
 
@@ -26,6 +27,6 @@ public class LineCube extends PositionedShape<PositionColorLineWidthVertex> {
 	public LineCube(BlockPos pos, int color){ this(pos, color, 1.0f); }
 	
 	public static ShapeRegister<LineCube> register(boolean xrays) {
-		return genShapeRegister(RenderInstance.defaultRenderInstance(true, xrays));
+		return genShapeRegister(RenderInstance2.defaultRenderInstance(true, xrays));
 	}
 }
