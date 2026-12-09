@@ -1,6 +1,6 @@
 package lpctools.lpcfymasaapi.render.instance;
 
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import net.minecraft.util.Util;

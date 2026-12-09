@@ -1,10 +1,10 @@
 package lpctools.lpcfymasaapi.render.instance;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.Vector3dEx;

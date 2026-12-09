@@ -1,11 +1,11 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.google.common.collect.ImmutableSet;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
@@ -72,11 +72,11 @@ public class RenderInstance implements QuietAutoCloseable {
 		//    （basePoint 按 region 固定，局部坐标被限制在一个 region 内，float 精度足够）
 		var fb = context.fb();
 		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
-		GpuTextureView depthAttachmentView = fb.useDepth ? fb.getDepthTextureView() : null;
+		GpuTextureView depthAttachmentView = fb.hasDepth() ? fb.getDepthTextureView() : null;
 		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrixCopy();
 		try (RenderPass renderPass = encoder.createRenderPass(
 			renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
-			renderPass.setPipeline(renderOption.pipeline());
+			renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderOption.pipeline()));
 			RenderSystem.bindDefaultUniforms(renderPass);
 			for(var extraBindings : renderOption.extraBindings())
 				extraBindings.bindExtra(renderPass);
