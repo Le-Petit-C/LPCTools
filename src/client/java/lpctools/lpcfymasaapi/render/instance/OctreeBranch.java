@@ -126,6 +126,7 @@ class OctreeBranch extends OctreeNode {
 
 	private void completeMerge(CommandEncoder encoder, OctreeLeaf newLeaf, Consumer<CommandEncoder> leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
 		thisRef.setNode(newLeaf);
+		pourOutShapes(renderInstance::shapeRefChanged, _ -> {});
 		for (QuietAutoCloseable o : closeActions) o.close();
 		leafComplete.accept(encoder);
 		thisRef.notifyChanged();

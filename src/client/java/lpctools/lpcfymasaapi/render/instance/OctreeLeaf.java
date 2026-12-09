@@ -27,7 +27,7 @@ class OctreeLeaf extends OctreeNode {
 		if(vertexBuffer == null || indexBuffer == null || indexType == null) return;
 		renderPass.setVertexBuffer(0, vertexBuffer.slice());
 		renderPass.setIndexBuffer(indexBuffer, indexType.mcType);
-		renderPass.drawIndexed(indexCount, 1, 0, 0, 0);
+		renderPass.drawIndexed(uploadedIndexCount, 1, 0, 0, 0);
 	}
 
 	@Override protected boolean hasRunningTask() { return hasRunningTask; }
@@ -72,13 +72,16 @@ class OctreeLeaf extends OctreeNode {
 	}
 
 	@Override protected void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer) {
-		for(var ref : arrangedShapes) {
-			if(ref != null) {
+		for (int i = 0; i < arrangedShapes.length; i++) {
+			var ref = arrangedShapes[i];
+			if (ref != null) {
 				ref.indexInList = -1;
 				shapeConsumer.accept(ref);
+				arrangedShapes[i] = null;
 			}
 		}
 		for(var ref : thenToChange) shapeConsumer.accept(ref);
+		thenToChange.clear();
 		closeActionConsumer.accept(this);
 	}
 
@@ -94,7 +97,7 @@ class OctreeLeaf extends OctreeNode {
 	ShapeRefImpl.ShapeElement[] shapeElements = new ShapeRefImpl.ShapeElement[0];
 	int shapeCount = 0, firstUnusedShapeIndex = 0, nextShapeIndex = 0;
 	int vertexCount = 0, firstUnusedVertexIndex = 0, nextVertexIndex = 0;
-	int elementCount = 0, indexCount = 0;
+	int elementCount = 0, indexCount = 0, uploadedIndexCount = 0;
 	int minNotRebuiltVertexIndex = 0;
 	final Vector3dEx lastResortPos = new Vector3dEx();
 	ShapeRefList thenToChange = new ShapeRefList();
@@ -287,7 +290,11 @@ class OctreeLeaf extends OctreeNode {
 	}
 
 	private Consumer<CommandEncoder> resort(Vec3 cameraPos) {
-		if(elementCount == 0) return _ -> hasRunningTask = false;
+		// 空了也要把“已上传”的索引数清掉，否则这一帧还会用旧缓冲画出已经删掉的形状
+		if(elementCount == 0) return _ -> {
+			uploadedIndexCount = 0;
+			hasRunningTask = false;
+		};
 		Vector3d resortPos = new Vector3d();
 		resortPos.set(
 			Math.clamp(cameraPos.x, startX, startX + side),
@@ -306,7 +313,6 @@ class OctreeLeaf extends OctreeNode {
 		for(int i = 0; i < elementCount; ++i) shapeElements[i].updateDistanceCache(resortPos);
 		Arrays.sort(shapeElements, 0, elementCount, (e1, e2)->Double.compare(e2.distanceCache, e1.distanceCache));
 		IndexType indexType = IndexType.getFitType(nextVertexIndex);
-		this.indexType = indexType;
 		ByteBuffer indexByteBuffer = getIndexByteBuffer(indexCount * indexType.mcType.bytes);
 		for(int i = 0; i < elementCount; ++i) {
 			var element = shapeElements[i];
@@ -316,10 +322,10 @@ class OctreeLeaf extends OctreeNode {
 				indexType.nextIndex(indexByteBuffer, base + s);
 		}
 		indexByteBuffer.flip();
-		return encoder -> completeResort(encoder, indexByteBuffer, resortPos);
+		return encoder -> completeResort(encoder, indexByteBuffer, indexType, resortPos);
 	}
 
-	private void completeResort(CommandEncoder encoder, ByteBuffer indexByteBuffer, Vector3d resortPos) {
+	private void completeResort(CommandEncoder encoder, ByteBuffer indexByteBuffer, IndexType indexType, Vector3d resortPos) {
 		hasRunningTask = false;
 		lastResortPos.set(resortPos).sub(startX, startY, startZ);
 		if(indexBuffer == null || indexBuffer.size() < indexByteBuffer.limit()) {
@@ -329,7 +335,9 @@ class OctreeLeaf extends OctreeNode {
 				GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST,
 				indexByteBuffer.capacity());
 		}
+		uploadedIndexCount = indexCount;
 		encoder.writeToBuffer(indexBuffer.slice(0, indexByteBuffer.limit()), indexByteBuffer);
+		this.indexType = indexType;
 	}
 
 	private Consumer<CommandEncoder> rebuild(Vec3 cameraPos) {
