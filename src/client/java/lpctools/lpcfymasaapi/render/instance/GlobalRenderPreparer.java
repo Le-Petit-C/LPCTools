@@ -1,11 +1,12 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.blaze3d.systems.CommandEncoder;
-import lpctools.generic.GenericUtils;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -24,7 +25,7 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 
 	@Override public void betweenFrames() {
 		taskHeap.pourOut((_, node) -> {
-			GenericUtils.supplyAsync(node.prepareUpdate(lastCameraPos, false))
+			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, false), Util.backgroundExecutor())
 				.whenComplete(
 					(task, exception) -> {
 						if(exception == null) completedAsyncTasks.add(new NormallyCompletedAsyncTask(node.renderInstance, task));
