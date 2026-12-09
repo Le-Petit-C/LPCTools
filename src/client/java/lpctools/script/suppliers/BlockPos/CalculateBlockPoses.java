@@ -2,6 +2,7 @@ package lpctools.script.suppliers.BlockPos;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractOperatorResultSupplier;
 import lpctools.util.operatorUtils.Operators;
@@ -21,7 +22,7 @@ public class CalculateBlockPoses extends AbstractOperatorResultSupplier<Operator
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<BlockPos>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var pos1Supplier = pos1.get().compileCheckedNotNull(environment);
 		var sign = operatorSign;
 		var pos2Supplier = pos2.get().compileCheckedNotNull(environment);

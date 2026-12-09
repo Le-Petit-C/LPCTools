@@ -7,15 +7,18 @@ import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.ButtonConfig;
 import lpctools.tools.bedrockKiller.BedrockKiller;
 import lpctools.tools.leakPreventer.LeakPreventer;
 import lpctools.tools.autoGrindstone.AutoGrindstone;
+import lpctools.tools.signFractionHelper.SignFractionHelper;
 import lpctools.tools.spawnProofer.SpawnProofer;
 import lpctools.tools.autoReconnect.AutoReconnect;
 import lpctools.tools.breakRestriction.BreakRestriction;
 import lpctools.tools.canSpawnDisplay.CanSpawnDisplay;
+import lpctools.tools.elytraBounce.ElytraBounce;
 import lpctools.tools.entityHighlight.EntityHighlight;
 import lpctools.tools.furnaceMaintainer.FurnaceMaintainer;
 import lpctools.tools.litematicaMaterial.LitematicaMaterial;
 import lpctools.tools.mossBorer.MossBorer;
 import lpctools.tools.slightXRay.SlightXRay;
+import lpctools.tools.fakeFill.FakeFill;
 import lpctools.tools.fillingAssistant.FillingAssistant;
 import lpctools.tools.liquidCleaner.LiquidCleaner;
 import lpctools.tools.tilingTool.TilingTool;
@@ -46,7 +49,10 @@ public class ToolConfigs {
 			LeakPreventer.LPConfig,
 			BedrockKiller.BKConfig,
 			LitematicaMaterial.LMConfig,
-			TradeReroller.TRConfig
+			TradeReroller.TRConfig,
+			SignFractionHelper.SFConfig,
+			ElytraBounce.EBConfig,
+			FakeFill.FFConfig
         );
     }
 }

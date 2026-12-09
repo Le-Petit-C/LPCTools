@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Integer;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.exceptions.ScriptRuntimeException;
 import lpctools.script.runtimeInterfaces.ScriptIntegerSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
@@ -24,7 +25,7 @@ public class BlockStateIntegerProperty extends AbstractSupplierWithTypeDetermine
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptIntegerSupplier
-	compileInteger(CompileEnvironment environment) {
+	compileInteger(CompileEnvironment environment) throws ScriptCompileException {
 		var blockStateSupplier = blockState.get().compileCheckedNotNull(environment);
 		var propertySupplier = property.get().compileCheckedNotNull(environment);
 		return map->{

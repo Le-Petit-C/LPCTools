@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
 import lpctools.script.editScreen.WidthAutoAdjustButtonGeneric;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.client.Minecraft;
@@ -38,7 +39,7 @@ public class ClickSlot extends AbstractSupplierWithTypeDeterminedSubSuppliers im
 		if(actionTypeButton == null){
 			var finalButton = new WidthAutoAdjustButtonGeneric(
 				getDisplayWidget(), 0, 0, 20, slotActionType.name(), null);
-			finalButton.setActionListener((button, mouseButton)->{
+			finalButton.setActionListener((_, mouseButton)->{
 				int idx = slotActionType.id();
 				var arr = ContainerInput.values();
 				if(mouseButton == 0) slotActionType = (idx >= arr.length - 1) ? arr[0] : arr[idx + 1];
@@ -77,7 +78,7 @@ public class ClickSlot extends AbstractSupplierWithTypeDeterminedSubSuppliers im
 	}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledSlotIdSupplier = slotId.get().compileCheckedNotNull(environment);
 		var compiledButtonSupplier = button.get().compileCheckedNotNull(environment);
 		return map->{

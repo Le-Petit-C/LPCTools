@@ -6,6 +6,7 @@ import lpctools.script.AbstractScriptWithSubScript;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScript;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.Boolean.And;
 import net.minecraft.network.chat.Component;
@@ -25,7 +26,7 @@ public class WhileLoop extends AbstractScriptWithSubScript implements IControlFl
 	public WhileLoop(IScriptWithSubScript parent) {super(parent);}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledCondition = condition.compileCheckedNotNull(environment);
 		var compiled = loopBody.compileCheckedNotNull(environment);
 		return map->{

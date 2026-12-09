@@ -25,7 +25,7 @@ class HotkeyOption extends TriggerOptionBase {
 	HotkeyOption(ScriptTrigger trigger, TriggerOptionFactory factory) {
 		super(trigger, factory);
 		var script = trigger.getScript();
-		keybind.setCallback((action, key)->{
+		keybind.setCallback((_, _)->{
 			script.runScript();
 			return true;
 		});

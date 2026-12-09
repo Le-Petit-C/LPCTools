@@ -5,6 +5,7 @@ import lpctools.lpcfymasaapi.Registries;
 import lpctools.util.Packed;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.mutable.MutableDouble;
 
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.PriorityQueue;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -29,13 +31,10 @@ public class ChunkedTaskInstance implements AutoCloseable {
 	private boolean scheduled = false;
 	
 	public static class DelayedCallback {
-		public CallbackStatus callbackStatus; // 准备的结果
+		public CallbackStatus callbackStatus = CallbackStatus.CONTINUE; // 准备的结果
 		// 套两层，第一层是CompletableFuture异步运行的任务，第二层是任务完成后需要回到主线程中进行的最后处理
-		public Supplier<Supplier<CallbackStatus>> task; // CompletableFuture的任务
-		public DelayedCallback() {
-			this.callbackStatus = CallbackStatus.CONTINUE;
-			this.task = null;
-		}
+		public Supplier<Supplier<CallbackStatus>> task = null;
+		public DelayedCallback() {}
 	}
 	
 	/**
@@ -57,16 +56,52 @@ public class ChunkedTaskInstance implements AutoCloseable {
 	
 	public ChunkedTaskInstance() { this(0); }
 	public ChunkedTaskInstance(double priority) { negPriority = -priority; }
-	
-	public void scheduleTask(long packedChunkPos, Consumer<DelayedCallback> delayedTask) {
-		delayedTasks.put(packedChunkPos, new DelayedTask(this, packedChunkPos, new MutableDouble(), delayedTask));
+
+	public CompletableFuture<Void> scheduleTask(ChunkPos pos, Consumer<DelayedCallback> delayedTask) { return scheduleTask(Packed.packChunkPos(pos), delayedTask); }
+	public CompletableFuture<Void> scheduleTask(int x, int z, Consumer<DelayedCallback> delayedTask) { return scheduleTask(Packed.packChunkPos(x, z), delayedTask); }
+	public CompletableFuture<Void> scheduleTask(long packedChunkPos, Consumer<DelayedCallback> delayedTask) {
+		DelayedTask newTask = new DelayedTask(this, packedChunkPos, new MutableDouble(), delayedTask, new CompletableFuture<>());
+		DelayedTask old = delayedTasks.put(packedChunkPos, newTask);
 		HelperClass.instance.schedule(this);
+		if(old != null) old.marker.completeExceptionally(new CancellationException("Replaced by another schedule task"));
+		return newTask.marker;
+	}
+
+	public void cancelTask(int x, int z) { cancelTask(Packed.packChunkPos(x, z)); }
+
+	public void cancelTask(long packedChunkPos) {
+		RunningTask task = runningTasks.remove(packedChunkPos);
+		if(task != null) {
+			task.task.cancel(true);
+			task.marker.completeExceptionally(new CancellationException("Cancelled by cancelTask(pos)"));
+		}
+		delayedTasks.remove(packedChunkPos);
 	}
 	
 	public void clearTasks() {
-		for (var task : runningTasks.values()) task.task.cancel(true);
+		for (var task : runningTasks.values()) {
+			task.task.cancel(true);
+			task.marker.completeExceptionally(new CancellationException("Cancelled for task clear"));
+		}
 		runningTasks.clear();
+		for (var task : delayedTasks.values()) task.marker.completeExceptionally(new CancellationException("Cancelled for task clear"));
 		delayedTasks.clear();
+	}
+
+	public void clearAndWaitTasks() {
+		ArrayList<CompletableFuture<?>> running = null;
+		for (var task : runningTasks.values()) {
+			if(running == null) running = new ArrayList<>();
+			running.add(task.task);
+			task.marker.completeExceptionally(new CancellationException("Cancelled for task clear"));
+		}
+		runningTasks.clear();
+		for (var task : delayedTasks.values()) task.marker.completeExceptionally(new CancellationException("Cancelled for task clear"));
+		delayedTasks.clear();
+		if (running != null) {
+			try { CompletableFuture.allOf(running.toArray(new CompletableFuture<?>[0])).join();
+			} catch (Throwable _) {}
+		}
 	}
 	
 	public void clearTasksOutOfRange(double chunkedCamX, double chunkedCamZ, double chunkDistanceLimitSquared) {
@@ -74,9 +109,19 @@ public class ChunkedTaskInstance implements AutoCloseable {
 		clearMapDataOutOfRange(chunkedCamX, chunkedCamZ, chunkDistanceLimitSquared, runningTasks, null, task->task.task.cancel(true));
 	}
 	
-	public boolean isEmpty() {
-		return runningTasks.isEmpty() && delayedTasks.isEmpty();
-	}
+	public boolean isEmpty() { return runningTasks.isEmpty() && delayedTasks.isEmpty(); }
+
+	public boolean hasTask(long packedChunkPos) { return runningTasks.containsKey(packedChunkPos) || delayedTasks.containsKey(packedChunkPos); }
+	public boolean hasDelayedTask(long packedChunkPos) { return delayedTasks.containsKey(packedChunkPos); }
+	public boolean hasRunningTask(long packedChunkPos) { return runningTasks.containsKey(packedChunkPos); }
+
+	public boolean hasTask(int x, int z) { return hasTask(Packed.packChunkPos(x, z)); }
+	public boolean hasDelayedTask(int x, int z) { return hasDelayedTask(Packed.packChunkPos(x, z)); }
+	public boolean hasRunningTask(int x, int z) { return hasRunningTask(Packed.packChunkPos(x, z)); }
+
+	public boolean hasTask(ChunkPos pos) { return hasTask(Packed.packChunkPos(pos)); }
+	public boolean hasDelayedTask(ChunkPos pos) { return hasDelayedTask(Packed.packChunkPos(pos)); }
+	public boolean hasRunningTask(ChunkPos pos) { return hasRunningTask(Packed.packChunkPos(pos)); }
 	
 	@Override public void close() {
 		clearTasks();
@@ -103,18 +148,20 @@ public class ChunkedTaskInstance implements AutoCloseable {
 		MutableDouble distanceCache();
 		default void updatePriority(double chunkedCamX, double chunkedCamZ) {
 			long packedChunkPos = packedChunkPos();
-			int chunkX = Packed.ChunkPos.unpackX(packedChunkPos);
-			int chunkZ = Packed.ChunkPos.unpackZ(packedChunkPos);
+			int chunkX = Packed.unpackChunkPosX(packedChunkPos);
+			int chunkZ = Packed.unpackChunkPosZ(packedChunkPos);
 			distanceCache().setValue(Math.sqrt(Mth.square(chunkX - chunkedCamX) + Mth.square(chunkZ - chunkedCamZ)) + instance().negPriority);
 		}
 	}
-	private record RunningTask(ChunkedTaskInstance instance, long packedChunkPos, MutableDouble distanceCache, CompletableFuture<Supplier<CallbackStatus>> task) implements ChunkPriorityData {
+	private record RunningTask(ChunkedTaskInstance instance, long packedChunkPos, MutableDouble distanceCache,
+							   CompletableFuture<Supplier<CallbackStatus>> task, CompletableFuture<Void> marker) implements ChunkPriorityData {
 		void remove() {
 			if(instance.runningTasks.get(packedChunkPos) == this)
 				instance.runningTasks.remove(packedChunkPos);
 		}
 	}
-	private record DelayedTask(ChunkedTaskInstance instance, long packedChunkPos, MutableDouble distanceCache, Consumer<DelayedCallback> taskGenerator) implements ChunkPriorityData {
+	private record DelayedTask(ChunkedTaskInstance instance, long packedChunkPos, MutableDouble distanceCache,
+							   Consumer<DelayedCallback> taskGenerator, CompletableFuture<Void> marker) implements ChunkPriorityData {
 		void remove() {
 			if(instance.delayedTasks.get(packedChunkPos) == this)
 				instance.delayedTasks.remove(packedChunkPos);
@@ -159,9 +206,18 @@ public class ChunkedTaskInstance implements AutoCloseable {
 			var runningTasks = nearFirstTasks(tasks, task->task.runningTasks.values(), chunkedCamX, chunkedCamZ);
 			for (RunningTask task : runningTasks) {
 				if(!task.task.isDone()) continue;
-				var status = task.task.join().get();
-				if(status.isCompleted) task.remove();
-				if(UpdateCounter.isTired() || status.shouldBreak) return false;
+				try {
+					var status = task.task.join().get();
+					if(status.isCompleted) {
+						task.remove();
+						task.marker.complete(null);
+					}
+					if(status.shouldBreak) return false;
+				} catch (Throwable t) {
+					task.remove();
+					task.marker.completeExceptionally(t);
+				}
+				if(UpdateCounter.isTired()) return false;
 			}
 			return true;
 		}
@@ -176,14 +232,20 @@ public class ChunkedTaskInstance implements AutoCloseable {
 				var task = it.next();
 				if(task.instance.runningTasks.containsKey(task.packedChunkPos)) continue;
 				delayedCallback.task = null;
-				task.taskGenerator.accept(delayedCallback);
+				try {
+					task.taskGenerator.accept(delayedCallback);
+				} catch (Throwable t) {
+					task.marker.completeExceptionally(t);
+				}
 				if(delayedCallback.callbackStatus.isCompleted){
 					task.remove();
 					if(delayedCallback.task != null) {
-						var runningTask = new RunningTask(task.instance, task.packedChunkPos, task.distanceCache, GenericUtils.supplyAsync(delayedCallback.task));
+						var runningTask = new RunningTask(task.instance, task.packedChunkPos, task.distanceCache,
+							GenericUtils.supplyAsync(delayedCallback.task), task.marker);
 						task.instance.runningTasks.put(task.packedChunkPos, runningTask);
 						--availableTaskCount;
 					}
+					else task.marker.complete(null);
 				}
 				if(UpdateCounter.isTired() || delayedCallback.callbackStatus.shouldBreak) break;
 			}

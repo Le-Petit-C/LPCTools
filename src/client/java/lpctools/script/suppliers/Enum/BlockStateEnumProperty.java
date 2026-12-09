@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Enum;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.exceptions.ScriptRuntimeException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
@@ -24,7 +25,7 @@ public class BlockStateEnumProperty extends AbstractSupplierWithTypeDeterminedSu
 	
 	@SuppressWarnings("rawtypes")
 	@Override public @NotNull ScriptNotNullSupplier<Enum>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var blockStateSupplier = blockState.get().compileCheckedNotNull(environment);
 		var propertySupplier = property.get().compileCheckedNotNull(environment);
 		return map -> {

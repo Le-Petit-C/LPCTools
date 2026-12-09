@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Boolean;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptBooleanSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -21,7 +22,7 @@ public class BlockStateBooleanProperty extends AbstractSupplierWithTypeDetermine
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptBooleanSupplier
-	compileBoolean(CompileEnvironment environment) {
+	compileBoolean(CompileEnvironment environment) throws ScriptCompileException {
 		var blockStateSupplier = blockState.get().compileCheckedNotNull(environment);
 		var propertySupplier = property.get().compileCheckedNotNull(environment);
 		return map->blockStateSupplier.scriptApply(map).getValue(propertySupplier.scriptApply(map));

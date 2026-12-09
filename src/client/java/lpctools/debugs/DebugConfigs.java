@@ -47,11 +47,12 @@ public class DebugConfigs {
     public static final ButtonConfig buttonConfigTest = addButtonConfig(booleanHotkeyThirdListTest, "button", DebugConfigs::buttonConfigTestCallback);
     private static final ImmutableMap<String, BiFunction<MutableConfig<ILPCUniqueConfigBase>, String, ILPCUniqueConfigBase>> configSuppliers =ImmutableMap.of(
         "button", (parent, key)->new ButtonConfig(parent, key){@Override public @NotNull String getFullTranslationKey() {return "lpctools.configs.debugs.booleanHotkeyThirdListTest.mutable.button";}},
-        "buttonHotkey", (parent, key)->new ButtonHotkeyConfig(parent, key, null, null){@Override public @NotNull String getFullTranslationKey() {return "lpctools.configs.debugs.booleanHotkeyThirdListTest.mutable.buttonHotkey";}},
+        "buttonHotkey", (parent, key)->new ButtonHotkeyConfig(parent, key, null){@Override public @NotNull String getFullTranslationKey() {return "lpctools.configs.debugs.booleanHotkeyThirdListTest.mutable.buttonHotkey";}},
         "mutable", (parent, key)->new MutableConfig<>(parent, key, booleanHotkeyThirdListTest.getFullTranslationKey() + ".mutable", getConfigSuppliers(), null){@Override public @NotNull String getFullTranslationKey() {return "lpctools.configs.debugs.booleanHotkeyThirdListTest.mutable.mutable";}}
     );
     public static final MutableConfig<ILPCUniqueConfigBase> MUTABLE_CONFIG_TEST = booleanHotkeyThirdListTest.addConfig(new MutableConfig<>(booleanHotkeyThirdListTest, "mutable", booleanHotkeyThirdListTest.getFullTranslationKey() + ".mutable", configSuppliers, null));
     public static final BooleanHotkeyThirdListConfig renderDebugShapes = addConfig(ToolUtils.configBuilder("renderDebugShapes").withParent(debugs).withToolRunner(DebugShapes::new).build());
+    public static final BooleanHotkeyThirdListConfig displayComponentsSpecial = addConfig(ToolUtils.configBuilder("displayComponentsSpecial").withParent(debugs).withToolRunner(DisplayComponentSpecial::new).build());
     private static ImmutableMap<String, BiFunction<MutableConfig<ILPCUniqueConfigBase>, String, ILPCUniqueConfigBase>> getConfigSuppliers(){return configSuppliers;}
     static {Registries.ON_SCREEN_CHANGED.register(newScreen -> buttonConfigTest.buttonName = null);}
     static {addConfig(TimeTest.timeTest);}

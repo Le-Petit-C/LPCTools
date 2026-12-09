@@ -1,15 +1,17 @@
 package lpctools.lpcfymasaapi;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import fi.dy.masa.malilib.event.RenderEventHandler;
 import fi.dy.masa.malilib.interfaces.IRangeChangeListener;
 import fi.dy.masa.malilib.interfaces.IRenderer;
 import fi.dy.masa.malilib.render.GuiContext;
+import lpctools.mixinInterfaces.BeforeClientboundLevelChunkWithLightPacketHandle;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -36,7 +38,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 
 import java.util.function.Consumer;
@@ -68,6 +69,8 @@ public class Registries {
     public static final UnregistrableRegistry<MerchantOffersUpdated> CLIENT_MERCHANT_OFFERS_UPDATED = UnregistrableRegistry.fanOut(MerchantOffersUpdated.class);
     public static final UnregistrableRegistry<ClientTickEvents.StartTick> START_CLIENT_TICK = UnregistrableRegistry.fanOut(ClientTickEvents.StartTick.class, ClientTickEvents.START_CLIENT_TICK);
     public static final UnregistrableRegistry<ClientTickEvents.EndTick> END_CLIENT_TICK = UnregistrableRegistry.fanOut(ClientTickEvents.EndTick.class, ClientTickEvents.END_CLIENT_TICK);
+    public static final UnregistrableRegistry<ClientReceiveMessageEvents.Game> CLIENT_GAME_MESSAGE = UnregistrableRegistry.fanOut(ClientReceiveMessageEvents.Game.class, ClientReceiveMessageEvents.GAME);
+    public static final UnregistrableRegistry<ClientReceiveMessageEvents.Chat> CLIENT_CHAT_MESSAGE = UnregistrableRegistry.fanOut(ClientReceiveMessageEvents.Chat.class, ClientReceiveMessageEvents.CHAT);
     public static final UnregistrableRegistry<ClientChunkEvents.Load> CLIENT_CHUNK_LOAD = UnregistrableRegistry.fanOut(ClientChunkEvents.Load.class, ClientChunkEvents.CHUNK_LOAD);
     public static final UnregistrableRegistry<ClientChunkEvents.Unload> CLIENT_CHUNK_UNLOAD = UnregistrableRegistry.fanOut(ClientChunkEvents.Unload.class, ClientChunkEvents.CHUNK_UNLOAD);
     public static final UnregistrableRegistry<WorldPreMainRender> PRE_MAIN = UnregistrableRegistry.fanOut(WorldPreMainRender.class);
@@ -85,7 +88,6 @@ public class Registries {
     public static final UnregistrableRegistry<LevelRenderEvents.EndMain> END_MAIN = UnregistrableRegistry.fanOut(LevelRenderEvents.EndMain.class, LevelRenderEvents.END_MAIN);
     public static final UnregistrableRegistry<ClientWorldChunkSetBlockState> CLIENT_WORLD_CHUNK_SET_BLOCK_STATE = UnregistrableRegistry.fanOut(ClientWorldChunkSetBlockState.class);
     public static final UnregistrableRegistry<GameOverlayRender> MASA_RENDER_GAME_OVERLAY = UnregistrableRegistry.fanOut(GameOverlayRender.class);
-    public static final UnregistrableRegistry<WorldPreWeatherRender> MASA_RENDER_WORLD_PRE_WEATHER = UnregistrableRegistry.fanOut(WorldPreWeatherRender.class);
     public static final UnregistrableRegistry<WorldLastRender> MASA_WORLD_RENDER_LAST = UnregistrableRegistry.fanOut(WorldLastRender.class);
     public static final UnregistrableRegistry<TooltipComponentInsertFirstRender> MASA_RENDER_TOOLTIP_COMPONENT_INSERTION_FIRST = UnregistrableRegistry.fanOut(TooltipComponentInsertFirstRender.class);
     public static final UnregistrableRegistry<TooltipComponentInsertMiddleRender> MASA_RENDER_TOOLTIP_COMPONENT_INSERTION_MIDDLE = UnregistrableRegistry.fanOut(TooltipComponentInsertMiddleRender.class);
@@ -108,6 +110,8 @@ public class Registries {
     public static final UnregistrableRegistry<BetweenRenderFrames> BETWEEN_RENDER_FRAMES = UnregistrableRegistry.fanOut(BetweenRenderFrames.class);
     public static final UnregistrableRegistry<ClientEntityEvents.Load> CLIENT_ENTITY_LOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Load.class, ClientEntityEvents.ENTITY_LOAD);
     public static final UnregistrableRegistry<ClientEntityEvents.Unload> CLIENT_ENTITY_UNLOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Unload.class, ClientEntityEvents.ENTITY_UNLOAD);
+    public static final UnregistrableRegistryBase<BeforeClientboundLevelChunkWithLightPacketHandle.Input, BeforeClientboundLevelChunkWithLightPacketHandle> BEFORE_CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT_PACKET_HANDLE
+        = new UnregistrableRegistryBase<>(BeforeClientboundLevelChunkWithLightPacketHandle::generateRunner);
 
     static{
         var toolTipComponentInsertFirstRenderer = MASA_RENDER_TOOLTIP_COMPONENT_INSERTION_FIRST.runner();
@@ -118,15 +122,9 @@ public class Registries {
             @Override public void onExtractGuiOverlayPost(GuiContext ctx, float partialTicks, ProfilerFiller profiler) {
                 MASA_RENDER_GAME_OVERLAY.runner().renderGameOverlay(ctx, partialTicks, profiler);
             }
-            
-            @Override public void onRenderWorldPreWeather(RenderTarget fb, Matrix4fc modelViewMatrix, CameraRenderState cameraState, Frustum culling, RenderBuffers buffers, GpuBufferSlice terrainFog, Vector4f fogColor, ProfilerFiller profiler) {
-                MASA_RENDER_WORLD_PRE_WEATHER.runner().onRenderWorldPreWeather(new MASAWorldRenderContext(fb, modelViewMatrix, culling, cameraState, buffers, profiler));
+            @Override public void onRenderWorldLast(RenderTarget fb, CameraRenderState cameraState, Frustum culling, RenderBuffers buffers, GpuBufferSlice terrainFog, Vector4f fogColor, ProfilerFiller profiler) {
+                MASA_WORLD_RENDER_LAST.runner().onLast(new MASAWorldRenderContext(fb, culling, cameraState, buffers, profiler));
             }
-
-            @Override public void onRenderWorldLast(RenderTarget fb, Matrix4fc modelViewMatrix, CameraRenderState cameraState, Frustum culling, RenderBuffers buffers, GpuBufferSlice terrainFog, Vector4f fogColor, ProfilerFiller profiler) {
-                MASA_WORLD_RENDER_LAST.runner().onLast(new MASAWorldRenderContext(fb, modelViewMatrix, culling, cameraState, buffers, profiler));
-            }
-            
             @Override public void onRenderTooltipComponentInsertFirst(Item.TooltipContext context, ItemStack stack, Consumer<Component> list) {
                 toolTipComponentInsertFirstRenderer.onRenderTooltipComponentInsertFirst(context, stack, list);
             }
@@ -144,9 +142,7 @@ public class Registries {
         var malilibRenderEventHandler = RenderEventHandler.getInstance();
         malilibRenderEventHandler.registerInGameGuiRenderer(malilibRenderer);
         malilibRenderEventHandler.registerTooltipLastRenderer(malilibRenderer);
-        malilibRenderEventHandler.registerWorldPreWeatherRenderer(malilibRenderer);
         malilibRenderEventHandler.registerWorldLastRenderer(malilibRenderer);
-        malilibRenderEventHandler.registerSpecialGuiRenderer(malilibRenderer);
     }
     static {
         Identifier lpcRegistryClientResourceReloadCallbackId = Identifier.fromNamespaceAndPath("lpctools", "lpcfymasaapi_reload");
@@ -157,12 +153,9 @@ public class Registries {
     public interface GameOverlayRender {
         void renderGameOverlay(GuiContext ctx, float partialTicks, ProfilerFiller profiler);
     }
-    public record MASAWorldRenderContext(RenderTarget fb, Matrix4fc positionMatrix, Frustum frustum, CameraRenderState camera, RenderBuffers buffers, ProfilerFiller profiler) {}
+    public record MASAWorldRenderContext(RenderTarget fb, Frustum frustum, CameraRenderState camera, RenderBuffers buffers, ProfilerFiller profiler) {}
     public interface WorldPreMainRender {
         void onRenderWorldPreMain(MASAWorldRenderContext context);
-    }
-    public interface WorldPreWeatherRender {
-        void onRenderWorldPreWeather(MASAWorldRenderContext context);
     }
     public interface WorldLastRender {
         void onLast(MASAWorldRenderContext context);

@@ -3,6 +3,7 @@ package lpctools.script.suppliers.ControlFlowIssue;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import lpctools.script.*;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.Boolean.And;
 import net.minecraft.network.chat.Component;
@@ -24,7 +25,7 @@ public class RunIfElse extends AbstractScriptWithSubScript implements IControlFl
 	public RunIfElse(IScriptWithSubScript parent) {super(parent);}
 	
 	@Override public @org.jetbrains.annotations.NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledCondition = condition.compileCheckedNotNull(environment);
 		var compiledIfTrue = ifTrue.compileCheckedNotNull(environment);
 		var compiledIfFalse = ifFalse.compileCheckedNotNull(environment);
