@@ -7,7 +7,6 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import lpctools.generic.GenericUtils;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
@@ -46,7 +45,7 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
 	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
 	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
-	private final ArrayList<OctreeNode<?>> sortedRoots = new ArrayList<>();
+	private final ArrayList<OctreeNode> sortedRoots = new ArrayList<>();
 	// 每个根节点的 DynamicTransforms 都要单独写一份；unitColor/identityMatrix 不会被修改，
 	// 可以安全复用（见 render() 里的注释：会被修改的对象不能复用）
 	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -64,7 +63,7 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	}
 
 	void shapeRefChanged(ShapeRefImpl ref) {
-		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), p -> new ShapeRefList()).add(ref);
+		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
 	}
 
 	private RenderInstance2(RenderOption renderOption) {
@@ -111,7 +110,7 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 		// 2) 根节点按 L1 距离由远到近排序：整体绘制顺序也必须是曼哈顿序，
 		//    否则“八分区内顺序不变”的性质在 region 这一层就不成立了。
 		sortedRoots.clear();
-		for(OctreeNode<?> root : renderOctrees.values())
+		for(OctreeNode root : renderOctrees.values())
 			if(root != null) sortedRoots.add(root);
 		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, camPos), manhattanToBox(a, camPos)));
 
@@ -128,7 +127,7 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 			RenderSystem.bindDefaultUniforms(renderPass);
 			for(var extraBindings : renderOption.extraBindings())
 				extraBindings.bindExtra(renderPass);
-			for(OctreeNode<?> root : sortedRoots) {
+			for(OctreeNode root : sortedRoots) {
 				Vec3 basePoint = root.basePoint();
 				// 注意：DynamicUniforms.writeUniform 会把上一次写入的 Transform 缓存下来做去重，
 				// 而 Transform 里存的是我们传进去的**引用**（record 不做防御性拷贝）。
@@ -153,7 +152,7 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	}
 
 	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
-	private static double manhattanToBox(OctreeNode<?> node, Vec3 pos) {
+	private static double manhattanToBox(OctreeNode node, Vec3 pos) {
 		return Math.abs(pos.x - Math.clamp(pos.x, node.startX, node.startX + node.side))
 			+ Math.abs(pos.y - Math.clamp(pos.y, node.startY, node.startY + node.side))
 			+ Math.abs(pos.z - Math.clamp(pos.z, node.startZ, node.startZ + node.side));
@@ -162,13 +161,15 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	@Override public void close() {
 		Registries.PRE_MAIN.unregister(this);
 		renderOption.timing().unregister(this);
-		if(renderInstances.get(renderOption) == this) renderInstances.remove(renderOption);
-		for(OctreeNode<?> node : renderOctrees.values())
+		if(renderInstances.get(renderOption) == this)
+			//noinspection resource
+			renderInstances.remove(renderOption);
+		for(OctreeNode node : renderOctrees.values())
 			if(node != null) node.close();
 		renderOctrees.clear();
 	}
 
-	final Long2ObjectOpenHashMap<OctreeNode<?>> renderOctrees = new Long2ObjectOpenHashMap<>();
+	final Long2ObjectOpenHashMap<OctreeNode> renderOctrees = new Long2ObjectOpenHashMap<>();
 
 	Long2ObjectOpenHashMap<ShapeRefList> takeShapeChanges() {
 		shapesToChangeSwap.clear();

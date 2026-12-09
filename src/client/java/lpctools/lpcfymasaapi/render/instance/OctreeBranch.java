@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntComparator;
-import lpctools.lpcfymasaapi.render.IVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +13,7 @@ import java.util.Comparator;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
+class OctreeBranch extends OctreeNode {
 	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
 		for (int j = 0; j < renderNodeCount; j++) {
 			int i = renderOrder[j];
@@ -34,9 +33,9 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 
 	@Override public void prepare(Vec3 cameraPos
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
-		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap, boolean suppressStructModify) {
+		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
-		PrioritizedConsumer<? super OctreeNode<T>> modifiedTaskHeap;
+		PrioritizedConsumer<? super OctreeNode> modifiedTaskHeap;
 		boolean shouldMerge = !suppressStructModify && !hasRunningTask() && shapeCount() < InstanceUtils.mergeLimit(cameraPos, this);
 		if(shouldMerge) {
 			taskHeap.add(1, this);
@@ -56,7 +55,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 			separates[i] = AlgorithmUtils.binarySearch(toChange, separates[i - 1], separates[i + 1], ref -> subNodeIndex(ref.center) >= finalI);
 		}
 		for(int i = 0; i < 8; ++i) {
-			OctreeNode<T> node = subNodes[i];
+			OctreeNode node = subNodes[i];
 			int start = separates[i], end = separates[i + 1];
 			if(node == null && start != end) {
 				shouldUpdateStatistics = true;
@@ -88,7 +87,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		}
 	}
 
-	final OctreeNode<T>[] subNodes = new OctreeNode[8];
+	final OctreeNode[] subNodes = new OctreeNode[8];
 	final int[] renderOrder = new int[8];
 	boolean shouldUpdateStatistics = false;
 	int shapeCount = 0;
@@ -96,7 +95,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 	boolean thisHasRunningTask = false;
 	boolean subHasRunningTask = false;
 
-	OctreeBranch(RenderInstance2 instance, NodeRef<T> thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+	OctreeBranch(RenderInstance2 instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		super(instance, thisRef, basePoint, startX, startY, startZ, side);
 	}
 
@@ -118,7 +117,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 
 	private Consumer<CommandEncoder> merge(Vec3 cameraPos) {
 		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
-		OctreeLeaf<T> newLeaf = new OctreeLeaf<>(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
+		OctreeLeaf newLeaf = new OctreeLeaf(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 		ShapeRefList list = new ShapeRefList();
 		ArrayList<QuietAutoCloseable> closeActions = new ArrayList<>();
 		pourOutShapes(list::add, closeActions::add);
@@ -127,15 +126,15 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		return encoder -> completeMerge(encoder, newLeaf, leafComplete, closeActions);
 	}
 
-	private void completeMerge(CommandEncoder encoder, OctreeLeaf<T> newLeaf, Consumer<CommandEncoder> leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
+	private void completeMerge(CommandEncoder encoder, OctreeLeaf newLeaf, Consumer<CommandEncoder> leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
 		thisRef.setNode(newLeaf);
 		for (QuietAutoCloseable o : closeActions) o.close();
 		leafComplete.accept(encoder);
 	}
 
-	private OctreeLeaf<T> allocateLeaf(int i) {
+	private OctreeLeaf allocateLeaf(int i) {
 		int halfSide = side >> 1;
-		return new OctreeLeaf<>(
+		return new OctreeLeaf(
 			renderInstance, new BranchSubNodeRef(i), basePoint,
 			startX + (((i & 1) == 0) ? 0 : halfSide),
 			startY + (((i & 2) == 0) ? 0 : halfSide),
@@ -151,7 +150,7 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		subHasRunningTask = false;
 		renderNodeCount = 0;
 		for (int i = 0; i < subNodes.length; i++) {
-			OctreeNode<?> node = subNodes[i];
+			OctreeNode node = subNodes[i];
 			if (node != null) {
 				renderOrder[renderNodeCount++] = i;
 				shapeCount += node.shapeCount();
@@ -160,11 +159,11 @@ class OctreeBranch<T extends IVertex> extends OctreeNode<T> {
 		}
 	}
 
-	private class BranchSubNodeRef implements NodeRef<T> {
+	private class BranchSubNodeRef implements NodeRef {
 		final int index;
 		BranchSubNodeRef(int index) { this.index = index; }
 
-		@Override public void setNode(OctreeNode<T> node) { subNodes[index] = node; }
+		@Override public void setNode(OctreeNode node) { subNodes[index] = node; }
 		@Override public void notifyChanged() { shouldUpdateStatistics = true; }
 	}
 }

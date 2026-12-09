@@ -2,7 +2,6 @@ package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.blaze3d.systems.CommandEncoder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import lpctools.lpcfymasaapi.render.IVertex;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
@@ -24,7 +23,7 @@ class RenderPreparer implements Runnable {
 	@Override public void run() {
 		Long2ObjectOpenHashMap<ShapeRefList> changes = this.changes;
 		Vec3 cameraPos = this.cameraPos;
-		LimitedHeap<OctreeNode<?>> heap = new LimitedHeap<>();
+		LimitedHeap<OctreeNode> heap = new LimitedHeap<>();
 		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
 			ShapeRefList changeList = changes.remove(entry.getLongKey());
 			if(changeList == null) changeList = emptyChangeList;
@@ -39,7 +38,7 @@ class RenderPreparer implements Runnable {
 			int side = InstanceUtils.renderRegionSideLength;
 			int halfSide = side >> 1;
 			Vec3 basepoint = new Vec3(startX + halfSide, startY + halfSide, startZ + halfSide);
-			OctreeLeaf<?> node = new OctreeLeaf<>(parent, new RootNodeRef<>(parent, key), basepoint, startX, startY, startZ, side);
+			OctreeLeaf node = new OctreeLeaf(parent, new RootNodeRef(parent, key), basepoint, startX, startY, startZ, side);
 			parent.renderOctrees.put(key, node);
 			node.prepare(cameraPos, changeList, 0, changeList.size(), heap, false);
 		}
@@ -49,7 +48,7 @@ class RenderPreparer implements Runnable {
 		});
 	}
 
-	static class RootNodeRef<T extends IVertex> implements OctreeNode.NodeRef<T> {
+	static class RootNodeRef implements OctreeNode.NodeRef {
 		final RenderInstance2 instance;
 		final long key;
 
@@ -58,7 +57,7 @@ class RenderPreparer implements Runnable {
 			this.key = key;
 		}
 
-		@Override public void setNode(OctreeNode<T> node) { instance.renderOctrees.put(key, node); }
+		@Override public void setNode(OctreeNode node) { instance.renderOctrees.put(key, node); }
 		@Override public void notifyChanged() {}
 	}
 }

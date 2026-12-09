@@ -38,7 +38,7 @@ class InstanceUtils {
 		return packedRegionCoordFromBlockPos((int) Math.floor(pos.x), (int) Math.floor(pos.y), (int) Math.floor(pos.z));
 	}
 
-	static int breakLimit(Vec3 camPos, OctreeNode<?> node) {
+	static int breakLimit(Vec3 camPos, OctreeNode node) {
 		if(reorganizationDistanced) {
 			double distanceSquared = camPos.distanceToSqr(
 				Math.clamp(camPos.x, node.startX, node.startX + node.side),
@@ -50,7 +50,7 @@ class InstanceUtils {
 		else return 1024;
 	}
 
-	static int mergeLimit(Vec3 camPos, OctreeNode<?> node) {
+	static int mergeLimit(Vec3 camPos, OctreeNode node) {
 		if(reorganizationDistanced) {
 			double distanceSquared = camPos.distanceToSqr(
 				Math.clamp(camPos.x, node.startX, node.startX + node.side),

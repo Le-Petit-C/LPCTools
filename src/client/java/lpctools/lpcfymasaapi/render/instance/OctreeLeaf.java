@@ -6,7 +6,6 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
-import lpctools.lpcfymasaapi.render.IVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.Vector3dEx;
 import lpctools.util.javaex.QuietAutoCloseable;
@@ -22,7 +21,7 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
+class OctreeLeaf extends OctreeNode {
 	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
 		IndexType indexType = this.indexType;
 		if(vertexBuffer == null || indexBuffer == null || indexType == null) return;
@@ -37,7 +36,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 
 	@Override public void prepare(Vec3 cameraPos
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
-		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap, boolean suppressStructModify) {
+		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
 		for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
 		if(hasRunningTask) return;
@@ -99,7 +98,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 	// 当前索引缓冲用的索引类型（顶点数跨过 65536 时会在 SHORT/INT 之间切换），render 时需要交给 GPU
 	@Nullable IndexType indexType = null;
 
-	OctreeLeaf(RenderInstance2 instance, NodeRef<T> thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+	OctreeLeaf(RenderInstance2 instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		super(instance, thisRef, basePoint, startX, startY, startZ, side);
 	}
 
@@ -260,7 +259,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 				}
 			}
 			// assert toChange.size() == shapeCount;
-			OctreeBranch<T> newNode = new OctreeBranch<>(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
+			OctreeBranch newNode = new OctreeBranch(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 			ArrayList<Consumer<CommandEncoder>> subUpdates = new ArrayList<>();
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
 			// 但是推迟几帧之后也会更新
@@ -273,7 +272,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		else return rebuild(cameraPos);
 	}
 
-	void completeBreak(CommandEncoder encoder, OctreeBranch<T> newNode, ArrayList<Consumer<CommandEncoder>> subUpdates) {
+	void completeBreak(CommandEncoder encoder, OctreeBranch newNode, ArrayList<Consumer<CommandEncoder>> subUpdates) {
 		thisRef.setNode(newNode);
 		for(var ref : thenToChange) renderInstance.shapeRefChanged(ref);
 		for(Consumer<CommandEncoder> task : subUpdates) task.accept(encoder);
