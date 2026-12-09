@@ -40,6 +40,12 @@ class OctreeLeaf extends OctreeNode {
 		updateDistanceCache(cameraPos);
 		for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
 		if(hasRunningTask) return;
+		if(shapeCount == 0 && !suppressStructModify && thenToChange.isEmpty()) {
+			thisRef.setNode(null);
+			thisRef.notifyChanged();
+			renderInstance.enqueueEncoderTask(_ -> close());
+			return;
+		}
 		int modifiedSize = thenToChange.size();
 		if(modifiedSize != 0) taskHeap.add(modifiedSize, this);
 		else {

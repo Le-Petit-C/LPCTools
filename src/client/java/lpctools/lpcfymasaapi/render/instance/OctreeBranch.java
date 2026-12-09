@@ -65,6 +65,7 @@ class OctreeBranch extends OctreeNode {
 			if (node != null) node.prepare(cameraPos, toChange, start, end, modifiedTaskHeap, suppressStructModify || shouldMerge);
 		}
 		tryUpdateStatistics();
+		// Branch 在 shapeCount == 0 时会自己 merge 成 Leaf 再把自己清理了，这里也许不用写额外逻辑
 		IntArrays.quickSort(renderOrder, 0, renderNodeCount, IntComparator.comparingDouble(i -> -subNodes[i].distanceSquaredCache));
 	}
 
@@ -130,12 +131,13 @@ class OctreeBranch extends OctreeNode {
 		thisRef.setNode(newLeaf);
 		for (QuietAutoCloseable o : closeActions) o.close();
 		leafComplete.accept(encoder);
+		thisRef.notifyChanged();
 	}
 
 	private OctreeLeaf allocateLeaf(int i) {
 		int halfSide = side >> 1;
 		return new OctreeLeaf(
-			renderInstance, new BranchSubNodeRef(i), basePoint,
+			renderInstance, new BranchSubNodeRef(this, i), basePoint,
 			startX + (((i & 1) == 0) ? 0 : halfSide),
 			startY + (((i & 2) == 0) ? 0 : halfSide),
 			startZ + (((i & 4) == 0) ? 0 : halfSide),
@@ -159,11 +161,8 @@ class OctreeBranch extends OctreeNode {
 		}
 	}
 
-	private class BranchSubNodeRef implements NodeRef {
-		final int index;
-		BranchSubNodeRef(int index) { this.index = index; }
-
-		@Override public void setNode(OctreeNode node) { subNodes[index] = node; }
-		@Override public void notifyChanged() { shouldUpdateStatistics = true; }
+	private record BranchSubNodeRef(OctreeBranch branch, int index) implements NodeRef {
+		@Override public void setNode(OctreeNode node) { branch.subNodes[index] = node; }
+		@Override public void notifyChanged() { branch.shouldUpdateStatistics = true; }
 	}
 }

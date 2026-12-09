@@ -2,6 +2,7 @@ package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 
 class RenderPreparer implements Runnable {
 	private final RenderInstance2 parent;
@@ -30,28 +31,31 @@ class RenderPreparer implements Runnable {
 		for(var entry : changes.long2ObjectEntrySet()) {
 			long key = entry.getLongKey();
 			ShapeRefList changeList = entry.getValue();
-			int startX = InstanceUtils.regionCoord2BlockCoord(InstanceUtils.unpackRegionX(key));
-			int startY = InstanceUtils.regionCoord2BlockCoord(InstanceUtils.unpackRegionY(key));
-			int startZ = InstanceUtils.regionCoord2BlockCoord(InstanceUtils.unpackRegionZ(key));
-			int side = InstanceUtils.renderRegionSideLength;
-			int halfSide = side >> 1;
-			Vec3 basepoint = new Vec3(startX + halfSide, startY + halfSide, startZ + halfSide);
-			OctreeLeaf node = new OctreeLeaf(parent, new RootNodeRef(parent, key), basepoint, startX, startY, startZ, side);
+			OctreeLeaf node = createLeaf(key);
 			parent.renderOctrees.put(key, node);
 			node.prepare(cameraPos, changeList, 0, changeList.size(), taskHeap, false);
 		}
 	}
 
-	static class RootNodeRef implements OctreeNode.NodeRef {
-		final RenderInstance2 instance;
-		final long key;
+	private @NonNull OctreeLeaf createLeaf(long key) {
+		int startX = InstanceUtils.regionCoord2BlockCoord(InstanceUtils.unpackRegionX(key));
+		int startY = InstanceUtils.regionCoord2BlockCoord(InstanceUtils.unpackRegionY(key));
+		int startZ = InstanceUtils.regionCoord2BlockCoord(InstanceUtils.unpackRegionZ(key));
+		int side = InstanceUtils.renderRegionSideLength;
+		int halfSide = side >> 1;
+		Vec3 basepoint = new Vec3(startX + halfSide, startY + halfSide, startZ + halfSide);
+		return new OctreeLeaf(parent, new RootNodeRef(parent, key), basepoint, startX, startY, startZ, side);
+	}
 
-		RootNodeRef(RenderInstance2 instance, long key) {
-			this.instance = instance;
-			this.key = key;
+	record RootNodeRef(RenderInstance2 instance, long key) implements OctreeNode.NodeRef {
+		@Override public void setNode(OctreeNode node) {
+			if (node == null) {
+				//noinspection resource
+				instance.enqueueEncoderTask(_ -> instance.renderOctrees.remove(key));
+			}
+			else instance.renderOctrees.put(key, node);
 		}
 
-		@Override public void setNode(OctreeNode node) { instance.renderOctrees.put(key, node); }
 		@Override public void notifyChanged() {}
 	}
 }

@@ -33,7 +33,7 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 				.whenComplete(
 					(task, exception) -> {
 						if(exception == null) completedAsyncTasks.add(new NormallyCompletedAsyncTask(node.renderInstance, task));
-						else completedAsyncTasks.add(new ExceptionallyCompletedAsyncTask(new CompletionException(exception)));
+						else completedAsyncTasks.add(new ExceptionallyCompletedAsyncTask(exception));
 					}
 				);
 			++submittedTaskCount;
@@ -64,6 +64,7 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 
 	private record NormallyCompletedAsyncTask(RenderInstance2 instance, Consumer<CommandEncoder> task) implements CompletedAsyncTask {}
 	private record ExceptionallyCompletedAsyncTask(RuntimeException t) implements CompletedAsyncTask {
+		ExceptionallyCompletedAsyncTask(Throwable t) { this(t instanceof RuntimeException re ? re : new CompletionException(t)); }
 		@Override public RenderInstance2 instance() { throw t; }
 		@Override public Consumer<CommandEncoder> task() { throw t; }
 	}

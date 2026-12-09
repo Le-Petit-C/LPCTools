@@ -11,8 +11,6 @@ import java.util.function.Supplier;
 
 import static lpctools.util.MathUtils.square;
 
-// TODO 无形状时清除自身
-
 abstract class OctreeNode implements QuietAutoCloseable {
 	protected final RenderInstance2 renderInstance;
 	protected final NodeRef thisRef;

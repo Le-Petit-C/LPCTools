@@ -34,45 +34,10 @@ import java.util.function.Consumer;
 import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
 public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
-	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
-	private final RenderOption renderOption;
-	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
-	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChangeSwap = new Long2ObjectOpenHashMap<>();
-	private final RenderPreparer preparer = new RenderPreparer(this);
-	private @Nullable CompletableFuture<Void> renderPrepareScheduleTask;
-	private final byte[] emptyBytes;
-
-	static {GlobalRenderPreparer.init();}
-
-	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
-	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
-	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
-	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
-	private final ArrayList<OctreeNode> sortedRoots = new ArrayList<>();
-	// 每个根节点的 DynamicTransforms 都要单独写一份；unitColor/identityMatrix 不会被修改，
-	// 可以安全复用（见 render() 里的注释：会被修改的对象不能复用）
-	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
-	private final Matrix4f identityMatrix = new Matrix4f();
-
-	void enqueueEncoderTask(Consumer<CommandEncoder> task) { pendingEncoderTasks.add(task); }
-
-	public int sizePerVertex() { return emptyBytes.length; }
-	byte[] emptyBytes() { return emptyBytes; }
-
 	public ShapeReference addShape(Shape<? extends IPositionVertex> shape) {
 		var shapeRef = new ShapeRefImpl(shape, this);
 		shapeRefChanged(shapeRef);
 		return shapeRef;
-	}
-
-	void shapeRefChanged(ShapeRefImpl ref) {
-		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
-	}
-
-	private RenderInstance2(RenderOption renderOption) {
-		this.renderOption = renderOption;
-		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
-		renderOption.timing().register(this, true);
 	}
 
 	public static RenderInstance2 getRenderInstance(RenderOption renderOption) {
@@ -86,11 +51,6 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 			LPCRenderPipelines.positionColorPipeline(isLine, depthless),
 			depthless ? RenderTiming.END_MAIN : RenderTiming.BEFORE_TRANSLUCENT,
 			true, ImmutableSet.of()));
-	}
-
-	CompletableFuture<Void> renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
-		recordedWorldRenderContext = context;
-		return renderPrepareScheduleTask = CompletableFuture.runAsync(preparer.initPrepare(takeShapeChanges(), context.camera().pos, taskHeap), Util.backgroundExecutor());
 	}
 
 	@Override public void render() {
@@ -152,13 +112,6 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 		}
 	}
 
-	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
-	private static double manhattanToBox(OctreeNode node, Vec3 pos) {
-		return Math.abs(pos.x - Math.clamp(pos.x, node.startX, node.startX + node.side))
-			+ Math.abs(pos.y - Math.clamp(pos.y, node.startY, node.startY + node.side))
-			+ Math.abs(pos.z - Math.clamp(pos.z, node.startZ, node.startZ + node.side));
-	}
-
 	@Override public void close() {
 		renderOption.timing().unregister(this);
 		if(renderInstances.get(renderOption) == this)
@@ -169,7 +122,53 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 		renderOctrees.clear();
 	}
 
+	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
+	private final RenderOption renderOption;
+	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
+	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChangeSwap = new Long2ObjectOpenHashMap<>();
+	private final RenderPreparer preparer = new RenderPreparer(this);
+	private @Nullable CompletableFuture<Void> renderPrepareScheduleTask;
+	private final byte[] emptyBytes;
 	final Long2ObjectOpenHashMap<OctreeNode> renderOctrees = new Long2ObjectOpenHashMap<>();
+
+	static {GlobalRenderPreparer.init();}
+
+	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
+	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
+	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
+	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
+	private final ArrayList<OctreeNode> sortedRoots = new ArrayList<>();
+	// 每个根节点的 DynamicTransforms 都要单独写一份；unitColor/identityMatrix 不会被修改，
+	// 可以安全复用（见 render() 里的注释：会被修改的对象不能复用）
+	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
+	private final Matrix4f identityMatrix = new Matrix4f();
+
+	private RenderInstance2(RenderOption renderOption) {
+		this.renderOption = renderOption;
+		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
+		renderOption.timing().register(this, true);
+	}
+
+	void enqueueEncoderTask(Consumer<CommandEncoder> task) { pendingEncoderTasks.add(task); }
+
+	int sizePerVertex() { return emptyBytes.length; }
+	byte[] emptyBytes() { return emptyBytes; }
+
+	void shapeRefChanged(ShapeRefImpl ref) {
+		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
+	}
+
+	CompletableFuture<Void> renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
+		recordedWorldRenderContext = context;
+		return renderPrepareScheduleTask = CompletableFuture.runAsync(preparer.initPrepare(takeShapeChanges(), context.camera().pos, taskHeap), Util.backgroundExecutor());
+	}
+
+	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
+	private static double manhattanToBox(OctreeNode node, Vec3 pos) {
+		return Math.abs(pos.x - Math.clamp(pos.x, node.startX, node.startX + node.side))
+			+ Math.abs(pos.y - Math.clamp(pos.y, node.startY, node.startY + node.side))
+			+ Math.abs(pos.z - Math.clamp(pos.z, node.startZ, node.startZ + node.side));
+	}
 
 	Long2ObjectOpenHashMap<ShapeRefList> takeShapeChanges() {
 		shapesToChangeSwap.clear();
