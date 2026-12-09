@@ -1,33 +1,31 @@
 package lpctools.lpcfymasaapi.render.instance;
 
-import com.mojang.blaze3d.systems.CommandEncoder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.function.Consumer;
-
 class RenderPreparer implements Runnable {
 	private final RenderInstance2 parent;
-	private Long2ObjectOpenHashMap<ShapeRefList> changes;
 	private final ShapeRefList emptyChangeList = new ShapeRefList();
+	private Long2ObjectOpenHashMap<ShapeRefList> changes;
+	private LimitedHeap<OctreeNode> taskHeap;
 	private Vec3 cameraPos;
 
 	public RenderPreparer(RenderInstance2 parent) { this.parent = parent; }
 
-	Runnable initPrepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos) {
+	Runnable initPrepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, LimitedHeap<OctreeNode> taskHeap) {
 		this.changes = changes;
 		this.cameraPos = cameraPos;
+		this.taskHeap = taskHeap;
 		return this;
 	}
 
 	@Override public void run() {
 		Long2ObjectOpenHashMap<ShapeRefList> changes = this.changes;
 		Vec3 cameraPos = this.cameraPos;
-		LimitedHeap<OctreeNode> heap = new LimitedHeap<>();
 		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
 			ShapeRefList changeList = changes.remove(entry.getLongKey());
 			if(changeList == null) changeList = emptyChangeList;
-			entry.getValue().prepare(cameraPos, changeList, 0, changeList.size(), heap, false);
+			entry.getValue().prepare(cameraPos, changeList, 0, changeList.size(), taskHeap, false);
 		}
 		for(var entry : changes.long2ObjectEntrySet()) {
 			long key = entry.getLongKey();
@@ -40,12 +38,8 @@ class RenderPreparer implements Runnable {
 			Vec3 basepoint = new Vec3(startX + halfSide, startY + halfSide, startZ + halfSide);
 			OctreeLeaf node = new OctreeLeaf(parent, new RootNodeRef(parent, key), basepoint, startX, startY, startZ, side);
 			parent.renderOctrees.put(key, node);
-			node.prepare(cameraPos, changeList, 0, changeList.size(), heap, false);
+			node.prepare(cameraPos, changeList, 0, changeList.size(), taskHeap, false);
 		}
-		heap.pourOut((priority, node) -> {
-			Consumer<CommandEncoder> task = node.prepareUpdate(cameraPos, false).get();// 异步：排序 + 建字节缓冲
-			parent.enqueueEncoderTask(task);// 主线程：上传
-		});
 	}
 
 	static class RootNodeRef implements OctreeNode.NodeRef {

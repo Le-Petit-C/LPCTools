@@ -16,6 +16,7 @@ import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.util.javaex.QuietAutoCloseable;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -32,7 +33,7 @@ import java.util.function.Consumer;
 
 import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
-public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreMainRender, IRenderCallback {
+public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
 	private final RenderOption renderOption;
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
@@ -40,6 +41,8 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	private final RenderPreparer preparer = new RenderPreparer(this);
 	private @Nullable CompletableFuture<Void> renderPrepareScheduleTask;
 	private final byte[] emptyBytes;
+
+	static {GlobalRenderPreparer.init();}
 
 	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
 	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
@@ -69,7 +72,6 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	private RenderInstance2(RenderOption renderOption) {
 		this.renderOption = renderOption;
 		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
-		Registries.PRE_MAIN.register(this);
 		renderOption.timing().register(this, true);
 	}
 
@@ -86,17 +88,16 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 			true, ImmutableSet.of()));
 	}
 
-	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
+	CompletableFuture<Void> renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
 		recordedWorldRenderContext = context;
-		if(renderPrepareScheduleTask != null) renderPrepareScheduleTask.join();
-		renderPrepareScheduleTask = CompletableFuture.runAsync(preparer.initPrepare(takeShapeChanges(), context.camera().pos));
+		return renderPrepareScheduleTask = CompletableFuture.runAsync(preparer.initPrepare(takeShapeChanges(), context.camera().pos, taskHeap), Util.backgroundExecutor());
 	}
 
 	@Override public void render() {
-		// TODO: 这里的 join 仍会阻塞渲染线程，正是这次重构要消灭的东西。
-		//       正确做法是 preparer 完成后把结果放进“待消费”槽位，render 时只做一次交换、
-		//       没完成就跳过本帧。等 RenderPreparer 的流水线写完再改。
-		if(renderPrepareScheduleTask != null) renderPrepareScheduleTask.join();
+		if(renderPrepareScheduleTask != null) {
+			renderPrepareScheduleTask.join();
+			renderPrepareScheduleTask = null;
+		}
 		var context = recordedWorldRenderContext;
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
@@ -159,7 +160,6 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	}
 
 	@Override public void close() {
-		Registries.PRE_MAIN.unregister(this);
 		renderOption.timing().unregister(this);
 		if(renderInstances.get(renderOption) == this)
 			//noinspection resource

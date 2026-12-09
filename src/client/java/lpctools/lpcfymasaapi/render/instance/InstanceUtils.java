@@ -10,7 +10,7 @@ class InstanceUtils {
 	static final int renderRegionSideShift = 11; // (32 - 11) * 3 = 63 < 64
 	static final int renderRegionCoordShift = 32 - renderRegionSideShift;
 	static final int renderRegionSideLength = 1 << renderRegionSideShift;
-	static final int minAllowedUpdateTaskPerFrame = 16;
+	static final int updateTaskLimit = Runtime.getRuntime().availableProcessors() * 2;
 	static final int XShift = 0, YShift = XShift + renderRegionCoordShift, ZShift = YShift + renderRegionCoordShift;
 	static final int coordMask = (1 << renderRegionCoordShift) - 1;
 	static final double minUpdateSinSq = 0.25;
