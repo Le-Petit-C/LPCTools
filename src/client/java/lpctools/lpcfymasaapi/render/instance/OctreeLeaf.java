@@ -130,7 +130,10 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		if(arrangedVertices.length == nextVertexIndex) {
 			int indexInNewList, indexInOldList, nextShapeIndex;
 			IPositionVertex[] newList;
-			if(((vertexCount - firstUnusedVertexIndex) << 1) > arrangedVertices.length - firstUnusedVertexIndex) {
+			// 注意：这里必须是 ">=" 而不是 ">"。数组还是空的时候（length == 0、活元素数 == 0）
+			// 用 ">" 会判成"该原地压缩"，而空数组压缩不出任何空间，随后写 nextIndex 就越界了。
+			// 用 ">=" 让"空/满"两种情况都落到扩容分支：扩容是 <<1，均摊代价不变。
+			if(((vertexCount - firstUnusedVertexIndex) << 1) >= arrangedVertices.length - firstUnusedVertexIndex) {
 				indexInNewList = indexInOldList = 0;
 				newList = new IPositionVertex[Math.max(arrangedVertices.length << 1, 16)];
 				nextShapeIndex = nextShapeIndex(-1);
@@ -172,7 +175,8 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		if(arrangedShapes.length == nextShapeIndex) {
 			ShapeRefImpl[] newList;
 			int indexInNewList, indexInOldList;
-			if(((shapeCount - firstUnusedShapeIndex) << 1) > arrangedShapes.length - firstUnusedShapeIndex) {
+			// 同 addVertex：空数组（0 >= 0）必须走扩容，否则压缩后长度仍是 0
+			if(((shapeCount - firstUnusedShapeIndex) << 1) >= arrangedShapes.length - firstUnusedShapeIndex) {
 				indexInNewList = indexInOldList = 0;
 				newList = new ShapeRefImpl[Math.max(arrangedShapes.length << 1, 16)];
 			}
