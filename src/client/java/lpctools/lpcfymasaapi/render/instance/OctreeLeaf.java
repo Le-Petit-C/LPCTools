@@ -9,6 +9,7 @@ import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.IVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.Vector3dEx;
+import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +37,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 
 	@Override public void prepare(Vec3 cameraPos
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
-		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap) {
+		, PrioritizedConsumer<? super OctreeNode<T>> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
 		for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
 		if(hasRunningTask) return;
@@ -57,12 +58,23 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		}
 	}
 
-	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos) {
+	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify) {
 		hasRunningTask = true;
 		thisRef.notifyChanged();
-		UpdateData updateData = new UpdateData(cameraPos, thenToChange);
-		thenToChange = new ShapeRefList();
-		return ()->updateAsync(updateData);
+		ShapeRefList thenToChange = this.thenToChange;
+		this.thenToChange = new ShapeRefList();
+		return ()->updateAsync(cameraPos, thenToChange, suppressStructModify);
+	}
+
+	@Override protected void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer) {
+		for(var ref : arrangedShapes) {
+			if(ref != null) {
+				ref.indexInList = -1;
+				shapeConsumer.accept(ref);
+			}
+		}
+		for(var ref : thenToChange) shapeConsumer.accept(ref);
+		closeActionConsumer.accept(this);
 	}
 
 	@Override public void close() {
@@ -108,8 +120,6 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 	private ByteBuffer getIndexByteBuffer(int requiredSize) {
 		return indexByteBuffer = ensureCapacity(indexByteBuffer, requiredSize);
 	}
-
-	private record UpdateData(Vec3 cameraPos, ShapeRefList thenToChange) {}
 
 	private int nextShapeIndex(int currentIndex) {
 		int k = currentIndex;
@@ -230,19 +240,17 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		ref.startVertexIndex = -1;
 	}
 
-	Consumer<CommandEncoder> updateAsync(UpdateData data) {
-		for(ShapeRefImpl ref : data.thenToChange) {
+	Consumer<CommandEncoder> updateAsync(Vec3 cameraPos, ShapeRefList thenToChange, boolean suppressStructModify) {
+		for(ShapeRefImpl ref : thenToChange) {
 			if(ref.indexInList == -1) addShape(ref);
 			else removeShape(ref);
 		}
 		boolean needBreak;
-		if(side != 1) {
-			int breakLimit = InstanceUtils.breakLimit(data.cameraPos, this);
+		if(!suppressStructModify && side != 1) {
+			int breakLimit = InstanceUtils.breakLimit(cameraPos, this);
 			needBreak = shapeCount > breakLimit;
 		}
 		else needBreak = false;
-		// 测试路径，禁用 OctreeBranch
-		needBreak = false;
 		if(needBreak) {
 			ArrayList<ShapeRefImpl> toChange = new ArrayList<>(shapeCount);
 			for(var ref : arrangedShapes) {
@@ -254,12 +262,15 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 			// assert toChange.size() == shapeCount;
 			OctreeBranch<T> newNode = new OctreeBranch<>(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 			ArrayList<Consumer<CommandEncoder>> subUpdates = new ArrayList<>();
-			newNode.prepare(data.cameraPos, toChange, 0, shapeCount,
-				(_, node) -> subUpdates.add(node.prepareUpdate(data.cameraPos).get()));
+			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
+			// 但是推迟几帧之后也会更新
+			// 此处抑制更新比较安全
+			newNode.prepare(cameraPos, toChange, 0, shapeCount,
+				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, true).get()), true);
 			return encoder->completeBreak(encoder, newNode, subUpdates);
 		}
-		else if(data.thenToChange.isEmpty()) return resort(data.cameraPos);
-		else return rebuild(data.cameraPos);
+		else if(thenToChange.isEmpty()) return resort(cameraPos);
+		else return rebuild(cameraPos);
 	}
 
 	void completeBreak(CommandEncoder encoder, OctreeBranch<T> newNode, ArrayList<Consumer<CommandEncoder>> subUpdates) {

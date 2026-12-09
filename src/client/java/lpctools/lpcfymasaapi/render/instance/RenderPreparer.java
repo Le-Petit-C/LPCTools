@@ -2,14 +2,10 @@ package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.blaze3d.systems.CommandEncoder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import lpctools.generic.GenericUtils;
 import lpctools.lpcfymasaapi.render.IVertex;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 class RenderPreparer implements Runnable {
 	private final RenderInstance2 parent;
@@ -32,7 +28,7 @@ class RenderPreparer implements Runnable {
 		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
 			ShapeRefList changeList = changes.remove(entry.getLongKey());
 			if(changeList == null) changeList = emptyChangeList;
-			entry.getValue().prepare(cameraPos, changeList, 0, changeList.size(), heap);
+			entry.getValue().prepare(cameraPos, changeList, 0, changeList.size(), heap, false);
 		}
 		for(var entry : changes.long2ObjectEntrySet()) {
 			long key = entry.getLongKey();
@@ -45,10 +41,10 @@ class RenderPreparer implements Runnable {
 			Vec3 basepoint = new Vec3(startX + halfSide, startY + halfSide, startZ + halfSide);
 			OctreeLeaf<?> node = new OctreeLeaf<>(parent, new RootNodeRef<>(parent, key), basepoint, startX, startY, startZ, side);
 			parent.renderOctrees.put(key, node);
-			node.prepare(cameraPos, changeList, 0, changeList.size(), heap);
+			node.prepare(cameraPos, changeList, 0, changeList.size(), heap, false);
 		}
 		heap.pourOut((priority, node) -> {
-			Consumer<CommandEncoder> task = node.prepareUpdate(cameraPos).get();// 异步：排序 + 建字节缓冲
+			Consumer<CommandEncoder> task = node.prepareUpdate(cameraPos, false).get();// 异步：排序 + 建字节缓冲
 			parent.enqueueEncoderTask(task);// 主线程：上传
 		});
 	}

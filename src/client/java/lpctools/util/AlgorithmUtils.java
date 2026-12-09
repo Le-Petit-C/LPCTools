@@ -546,4 +546,13 @@ public class AlgorithmUtils {
         }
         return bottom;
     }
+    public static <T> int binarySearch(List<T> list, int startBottom, int startTop, Predicate<? super T> isBehind) {
+        int bottom = startBottom, top = startTop;
+        while (bottom != top) {
+            int mid = (bottom + top) >> 1;
+            if(isBehind.test(list.get(mid))) top = mid;
+            else bottom = mid + 1;
+        }
+        return bottom;
+    }
 }
