@@ -37,11 +37,8 @@ class OctreeBranch extends OctreeNode {
 		updateDistanceCache(cameraPos);
 		PrioritizedConsumer<? super OctreeNode> modifiedTaskHeap;
 		boolean shouldMerge = !suppressStructModify && !hasRunningTask() && shapeCount() < InstanceUtils.mergeLimit(cameraPos, this);
-		if(shouldMerge) {
-			taskHeap.add(1, this);
-			modifiedTaskHeap = (_, _)->{};
-		}
-		else modifiedTaskHeap = taskHeap;
+		if(shouldMerge) taskHeap.add(1, this);
+		modifiedTaskHeap = shouldMerge || thisHasRunningTask ? ((_, _) -> {}) : taskHeap;
 		toChange.subList(changeStartIndex, changeEndIndex).sort(Comparator.comparingInt(ref -> subNodeIndex(ref.center)));
 		int[] separates = new int[9];
 		separates[0] = changeStartIndex; separates[8] = changeEndIndex;
@@ -62,7 +59,7 @@ class OctreeBranch extends OctreeNode {
 				//noinspection resource
 				node = subNodes[i] = allocateLeaf(i);
 			}
-			if (node != null) node.prepare(cameraPos, toChange, start, end, modifiedTaskHeap, suppressStructModify || shouldMerge);
+			if (node != null) node.prepare(cameraPos, toChange, start, end, modifiedTaskHeap, suppressStructModify || shouldMerge || thisHasRunningTask);
 		}
 		tryUpdateStatistics();
 		// Branch 在 shapeCount == 0 时会自己 merge 成 Leaf 再把自己清理了，这里也许不用写额外逻辑
