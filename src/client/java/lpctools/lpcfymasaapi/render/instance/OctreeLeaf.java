@@ -189,6 +189,7 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 				var r = arrangedShapes[indexInOldList];
 				if (r != null) {
 					arrangedShapes[indexInOldList] = null;
+					r.indexInList = indexInNewList;
 					newList[indexInNewList++] = r;
 				}
 			}
@@ -196,6 +197,10 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 			firstUnusedShapeIndex = nextShapeIndex = indexInNewList;
 		}
 		++shapeCount;
+		// 必须在这里把 indexInList 记下来：updateAsync 正是靠 “indexInList == -1” 区分新增/删除，
+		// 漏了这一步会导致之后所有改动（尤其是 remove）都被当成新增处理。
+		ref.indexInList = nextShapeIndex;
+		ref.isRemoved = false;
 		arrangedShapes[nextShapeIndex++] = ref;
 		var vertices = ref.shape.vertices;
 		ref.startVertexIndex = addVertex(vertices[0]);
@@ -220,6 +225,9 @@ class OctreeLeaf<T extends IVertex> extends OctreeNode<T> {
 		firstUnusedShapeIndex = Math.min(firstUnusedShapeIndex, ref.indexInList);
 		firstUnusedVertexIndex = Math.min(firstUnusedVertexIndex, ref.startVertexIndex);
 		for(var element : ref.elements) removeElement(element);
+		// 复位，否则同一个 ref 之后再被 add 时会被当成删除（见 addShape 里的说明）
+		ref.indexInList = -1;
+		ref.startVertexIndex = -1;
 	}
 
 	Consumer<CommandEncoder> updateAsync(UpdateData data) {
