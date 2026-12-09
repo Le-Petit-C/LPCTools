@@ -47,11 +47,10 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
 	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
 	private final ArrayList<OctreeNode<?>> sortedRoots = new ArrayList<>();
-	// 每个根节点的 DynamicTransforms 都要重写一次，这里复用这几个临时对象避免每帧每 root 分配
-	private final Matrix4f scratchModelView = new Matrix4f();
+	// 每个根节点的 DynamicTransforms 都要单独写一份；unitColor/identityMatrix 不会被修改，
+	// 可以安全复用（见 render() 里的注释：会被修改的对象不能复用）
 	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
 	private final Matrix4f identityMatrix = new Matrix4f();
-	private final Vector3f scratchOffset = new Vector3f();
 
 	void enqueueEncoderTask(Consumer<CommandEncoder> task) { pendingEncoderTasks.add(task); }
 
@@ -131,17 +130,22 @@ public class RenderInstance2 implements QuietAutoCloseable, Registries.WorldPreM
 				extraBindings.bindExtra(renderPass);
 			for(OctreeNode<?> root : sortedRoots) {
 				Vec3 basePoint = root.basePoint();
-				scratchOffset.set(
+				// 注意：DynamicUniforms.writeUniform 会把上一次写入的 Transform 缓存下来做去重，
+				// 而 Transform 里存的是我们传进去的**引用**（record 不做防御性拷贝）。
+				// 如果这里复用会被后续修改的临时矩阵/向量，第二次写入时缓存项的引用内容已经变成
+				// 新值，equals 会误判为“相同”，从而直接沿用到上一个 root 的 uniform——
+				// 表现就是所有 root 都用第一个 root 的变换。所以每次都必须传新对象。
+				Vector3f modelOffset = new Vector3f(
 					(float)(basePoint.x - camPos.x),
 					(float)(basePoint.y - camPos.y),
 					(float)(basePoint.z - camPos.z));
-				scratchModelView.set(modelViewMatrix);
+				Matrix4f rootModelView = new Matrix4f(modelViewMatrix);
 				if(renderOption.modelOffsetOntoMatrix()) {
-					scratchModelView.translate(scratchOffset);
-					scratchOffset.set(0, 0, 0);
+					rootModelView.translate(modelOffset);
+					modelOffset.set(0, 0, 0);
 				}
 				GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
-					.writeTransform(scratchModelView, unitColor, scratchOffset, identityMatrix);
+					.writeTransform(rootModelView, unitColor, modelOffset, identityMatrix);
 				renderPass.setUniform("DynamicTransforms", dynamicTransforms);
 				root.render(renderPass, camPos);
 			}
