@@ -4,25 +4,15 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
-class RenderPreparer implements Runnable {
+class RenderPreparer {
 	private final RenderInstance2 parent;
 	private final ShapeRefList emptyChangeList = new ShapeRefList();
-	private Long2ObjectOpenHashMap<ShapeRefList> changes;
-	private LimitedHeap<OctreeNode> taskHeap;
-	private Vec3 cameraPos;
 
 	public RenderPreparer(RenderInstance2 parent) { this.parent = parent; }
 
-	Runnable initPrepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, LimitedHeap<OctreeNode> taskHeap) {
-		this.changes = changes;
-		this.cameraPos = cameraPos;
-		this.taskHeap = taskHeap;
-		return this;
-	}
-
-	@Override public void run() {
-		Long2ObjectOpenHashMap<ShapeRefList> changes = this.changes;
-		Vec3 cameraPos = this.cameraPos;
+	// 在主线程上同步执行：既要读树（遍历 region 根节点），也要写树（建子节点、分发改动），
+	// 所以不能像 prepareUpdate 那样丢到工作线程上。
+	void prepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, LimitedHeap<OctreeNode> taskHeap) {
 		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
 			ShapeRefList changeList = changes.remove(entry.getLongKey());
 			if(changeList == null) changeList = emptyChangeList;

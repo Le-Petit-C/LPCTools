@@ -6,8 +6,6 @@ import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -20,14 +18,11 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 		lastCameraPos = context.camera().pos;
 		for(RenderTiming timing : RenderTiming.values()) {
 			for(RenderInstance2 instance : timing.instances)
-				prepareTasks.add(instance.renderPrepare(context, taskHeap));
+				instance.renderPrepare(context, taskHeap);
 		}
 	}
 
 	@Override public void betweenFrames() {
-		for(var task : prepareTasks) task.join();
-		prepareTasks.clear();
-
 		taskHeap.pourOut((_, node) -> {
 			GenericUtils.supplyAsync(node.prepareUpdate(lastCameraPos, false))
 				.whenComplete(
@@ -47,7 +42,6 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 	@SuppressWarnings("unused") private static final GlobalRenderPreparer instance = new GlobalRenderPreparer();
 
 	private final LimitedHeap<OctreeNode> taskHeap = new LimitedHeap<>();
-	private final ArrayList<CompletableFuture<Void>> prepareTasks = new ArrayList<>();
 	private final ConcurrentLinkedQueue<CompletedAsyncTask> completedAsyncTasks = new ConcurrentLinkedQueue<>();
 	private Vec3 lastCameraPos = Vec3.ZERO;
 	private int submittedTaskCount = 0;

@@ -16,18 +16,15 @@ import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.util.javaex.QuietAutoCloseable;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Queue;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
@@ -54,10 +51,6 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 	}
 
 	@Override public void render() {
-		if(renderPrepareScheduleTask != null) {
-			renderPrepareScheduleTask.join();
-			renderPrepareScheduleTask = null;
-		}
 		var context = recordedWorldRenderContext;
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
@@ -127,7 +120,6 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChangeSwap = new Long2ObjectOpenHashMap<>();
 	private final RenderPreparer preparer = new RenderPreparer(this);
-	private @Nullable CompletableFuture<Void> renderPrepareScheduleTask;
 	private final byte[] emptyBytes;
 	final Long2ObjectOpenHashMap<OctreeNode> renderOctrees = new Long2ObjectOpenHashMap<>();
 
@@ -158,9 +150,12 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
 	}
 
-	CompletableFuture<Void> renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
+	// 同步执行。prepare 会修改树（建子节点、排 renderOrder、分发改动），而这些状态
+	// render() 与 prepareUpdate() 都要读，所以统一放在主线程做——这也是 hasRunningTask
+	// 只在单线程上读写的约定前提。真正耗时的部分（排序 + 生成字节缓冲）在 prepareUpdate 里异步做。
+	void renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
 		recordedWorldRenderContext = context;
-		return renderPrepareScheduleTask = CompletableFuture.runAsync(preparer.initPrepare(takeShapeChanges(), context.camera().pos, taskHeap), Util.backgroundExecutor());
+		preparer.prepare(takeShapeChanges(), context.camera().pos, taskHeap);
 	}
 
 	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
