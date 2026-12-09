@@ -3,7 +3,7 @@ package lpctools.lpcfymasaapi.render.translucentShapes;
 import com.google.common.collect.ImmutableSet;
 import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
 import lpctools.lpcfymasaapi.render.PositionColorLineWidthVertex;
-import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 import org.joml.Vector3d;
 
 public class Sphere extends PositionedShape<PositionColorLineWidthVertex> {
@@ -27,7 +27,7 @@ public class Sphere extends PositionedShape<PositionColorLineWidthVertex> {
 	}
 	
 	public static ShapeRegister<Sphere> register() {
-		return new ShapeRegister<>(RenderInstance2.getRenderInstance(new RenderOption(
+		return new ShapeRegister<>(RenderInstance.getRenderInstance(new RenderOption(
 			LPCRenderPipelines.spherePipeline, RenderTiming.BEFORE_TRANSLUCENT, false, ImmutableSet.of()
 		)));
 	}

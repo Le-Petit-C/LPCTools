@@ -5,10 +5,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
 class RenderPreparer {
-	private final RenderInstance2 parent;
+	private final RenderInstance parent;
 	private final ShapeRefList emptyChangeList = new ShapeRefList();
 
-	public RenderPreparer(RenderInstance2 parent) { this.parent = parent; }
+	public RenderPreparer(RenderInstance parent) { this.parent = parent; }
 
 	// 在主线程上同步执行：既要读树（遍历 region 根节点），也要写树（建子节点、分发改动），
 	// 所以不能像 prepareUpdate 那样丢到工作线程上。
@@ -37,7 +37,7 @@ class RenderPreparer {
 		return new OctreeLeaf(parent, new RootNodeRef(parent, key), basepoint, startX, startY, startZ, side);
 	}
 
-	record RootNodeRef(RenderInstance2 instance, long key) implements OctreeNode.NodeRef {
+	record RootNodeRef(RenderInstance instance, long key) implements OctreeNode.NodeRef {
 		@Override public void setNode(OctreeNode node) {
 			if (node == null) {
 				//noinspection resource

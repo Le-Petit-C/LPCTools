@@ -2,32 +2,26 @@ package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.UnregistrableRegistry;
-import lpctools.lpcfymasaapi.interfaces.IUnregistrableRegistry;
-import lpctools.lpcfymasaapi.render.instance.RenderInstance2;
+import lpctools.lpcfymasaapi.UnregistrableRegistryBase;
+import lpctools.lpcfymasaapi.interfaces.IUnregistrableRegistryBase;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 
-import java.util.LinkedHashSet;
 import java.util.function.Function;
 
-public enum RenderTiming implements IUnregistrableRegistry<IRenderCallback> {
-	START_MAIN(Registries.START_MAIN, callback->_->callback.render()),
-	AFTER_ENTITIES(Registries.AFTER_TRANSLUCENT_FEATURES, callback->_->callback.render()),
-	BEFORE_TRANSLUCENT(Registries.BEFORE_TRANSLUCENT_TERRAIN, callback->_->callback.render()),
-	BEFORE_BLOCK_OUTLINE(Registries.BEFORE_BLOCK_OUTLINE, callback->(_, _)->{callback.render(); return true;}),
-	END_MAIN(Registries.END_MAIN, callback->_->callback.render());
-	<T> RenderTiming(UnregistrableRegistry<T> registry, Function<IRenderCallback, T> mappingFunction) {
-		this.registry = UnregistrableRegistry.fanOut(IRenderCallback.class);
-		registry.register(mappingFunction.apply(this.registry.runner()));
+public enum RenderTiming implements IUnregistrableRegistryBase<Iterable<RenderInstance>, RenderInstance> {
+	START_MAIN(Registries.START_MAIN, timing->_->timing.forEachRender()),
+	AFTER_ENTITIES(Registries.AFTER_TRANSLUCENT_FEATURES, timing->_->timing.forEachRender()),
+	BEFORE_TRANSLUCENT(Registries.BEFORE_TRANSLUCENT_TERRAIN, timing->_->timing.forEachRender()),
+	BEFORE_BLOCK_OUTLINE(Registries.BEFORE_BLOCK_OUTLINE, timing->(_, _)->{timing.forEachRender(); return true;}),
+	END_MAIN(Registries.END_MAIN, timing->_->timing.forEachRender());
+	<T> RenderTiming(UnregistrableRegistry<T> registry, Function<RenderTiming, T> mappingFunction) {
+		this.registry = new UnregistrableRegistryBase<>(i -> i);
+		registry.register(mappingFunction.apply(this));
 	}
-	private final UnregistrableRegistry<IRenderCallback> registry;
-	// 渲染时机内存储渲染实例，方便按渲染顺序执行渲染准备
-	public final LinkedHashSet<RenderInstance2> instances = new LinkedHashSet<>();
-	@Override public boolean register(IRenderCallback renderCallback, boolean register) {
-		if(renderCallback instanceof RenderInstance2 instance) {
-			if(register) instances.add(instance);
-			else instances.remove(instance);
-		}
-		return registry.register(renderCallback, register);
-	}
+	private final UnregistrableRegistryBase<Iterable<RenderInstance>, RenderInstance> registry;
+	// 渲染实例按注册顺序保存在 registry 里（LinkedHashSet），prepare 与 render 都按这个顺序遍历
+	@Override public boolean register(RenderInstance instance, boolean register) { return registry.register(instance, register); }
 	@Override public boolean isEmpty() { return registry.isEmpty(); }
-	@Override public IRenderCallback runner() { return registry.runner(); }
+	@Override public Iterable<RenderInstance> runner() { return registry.runner(); }
+	private void forEachRender() { runner().forEach(RenderInstance::render); }
 }

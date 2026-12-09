@@ -12,11 +12,11 @@ class ShapeRefImpl implements ShapeReference {
 	final Shape<? extends IPositionVertex> shape;
 	final ShapeElement[] elements;
 	final Vec3 center;
-	final RenderInstance2 instance;
+	final RenderInstance instance;
 	int startVertexIndex = -1;
 	int indexInList = -1;
 	boolean isRemoved = false;
-	ShapeRefImpl(Shape<? extends IPositionVertex> shape, RenderInstance2 instance) {
+	ShapeRefImpl(Shape<? extends IPositionVertex> shape, RenderInstance instance) {
 		this.shape = shape;
 		this.center = new Vec3(shape.center.x, shape.center.y, shape.center.z);
 		this.instance = instance;

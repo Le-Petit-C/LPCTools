@@ -18,7 +18,7 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 		taskHeap.setLimit(Math.max(InstanceUtils.updateTaskLimit - submittedTaskCount, 1));
 		lastCameraPos = context.camera().pos;
 		for(RenderTiming timing : RenderTiming.values()) {
-			for(RenderInstance2 instance : timing.instances)
+			for(RenderInstance instance : timing.runner())
 				instance.renderPrepare(context, taskHeap);
 		}
 	}
@@ -53,14 +53,14 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 	}
 
 	private interface CompletedAsyncTask {
-		RenderInstance2 instance();
+		RenderInstance instance();
 		Consumer<CommandEncoder> task();
 	}
 
-	private record NormallyCompletedAsyncTask(RenderInstance2 instance, Consumer<CommandEncoder> task) implements CompletedAsyncTask {}
+	private record NormallyCompletedAsyncTask(RenderInstance instance, Consumer<CommandEncoder> task) implements CompletedAsyncTask {}
 	private record ExceptionallyCompletedAsyncTask(RuntimeException t) implements CompletedAsyncTask {
 		ExceptionallyCompletedAsyncTask(Throwable t) { this(t instanceof RuntimeException re ? re : new CompletionException(t)); }
-		@Override public RenderInstance2 instance() { throw t; }
+		@Override public RenderInstance instance() { throw t; }
 		@Override public Consumer<CommandEncoder> task() { throw t; }
 	}
 }

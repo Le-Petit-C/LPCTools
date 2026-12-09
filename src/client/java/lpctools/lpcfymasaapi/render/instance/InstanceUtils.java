@@ -18,7 +18,7 @@ class InstanceUtils {
 	static final Supplier<String> renderPassLabel = () -> appendLabel("RenderPass");
 	static final Supplier<String> indexBufferLabel = () -> appendLabel("IndexBuffer");
 	static final Supplier<String> vertexBufferLabel = () -> appendLabel("VertexBuffer");
-	static final Object2ObjectOpenHashMap<RenderOption, RenderInstance2> renderInstances = new Object2ObjectOpenHashMap<>();
+	static final Object2ObjectOpenHashMap<RenderOption, RenderInstance> renderInstances = new Object2ObjectOpenHashMap<>();
 	public static boolean reorganizationDistanced = false;
 
 	private static String appendLabel(String tail) { return baseLabel + ' ' + tail; }

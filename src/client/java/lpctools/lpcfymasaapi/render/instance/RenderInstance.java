@@ -10,7 +10,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
-import lpctools.lpcfymasaapi.render.translucentShapes.IRenderCallback;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderOption;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
@@ -30,27 +29,27 @@ import java.util.function.Consumer;
 
 import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
-public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
+public class RenderInstance implements QuietAutoCloseable {
 	public ShapeReference addShape(Shape<? extends IPositionVertex> shape) {
 		var shapeRef = new ShapeRefImpl(shape, this);
 		shapeRefChanged(shapeRef);
 		return shapeRef;
 	}
 
-	public static RenderInstance2 getRenderInstance(RenderOption renderOption) {
-		return renderInstances.computeIfAbsent(renderOption, RenderInstance2::new);
+	public static RenderInstance getRenderInstance(RenderOption renderOption) {
+		return renderInstances.computeIfAbsent(renderOption, RenderInstance::new);
 	}
 
-	// 与旧 RenderInstance.defaultRenderInstance 的参数保持一致：
+	// isLine 选线段/面管线；depthless 为 true 时不参与深度测试，并把渲染时机放到 END_MAIN。
 	// timing 决定 render() 在半透明地形前还是最后执行，modelOffsetOntoMatrix 决定顶点偏移走矩阵还是 uniform
-	public static RenderInstance2 defaultRenderInstance(boolean isLine, boolean depthless) {
+	public static RenderInstance defaultRenderInstance(boolean isLine, boolean depthless) {
 		return getRenderInstance(new RenderOption(
 			LPCRenderPipelines.positionColorPipeline(isLine, depthless),
 			depthless ? RenderTiming.END_MAIN : RenderTiming.BEFORE_TRANSLUCENT,
 			true, ImmutableSet.of()));
 	}
 
-	@Override public void render() {
+	public void render() {
 		var context = recordedWorldRenderContext;
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
@@ -135,7 +134,7 @@ public class RenderInstance2 implements QuietAutoCloseable, IRenderCallback {
 	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
 	private final Matrix4f identityMatrix = new Matrix4f();
 
-	private RenderInstance2(RenderOption renderOption) {
+	private RenderInstance(RenderOption renderOption) {
 		this.renderOption = renderOption;
 		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
 		renderOption.timing().register(this, true);

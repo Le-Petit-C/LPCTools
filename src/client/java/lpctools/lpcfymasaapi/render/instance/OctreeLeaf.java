@@ -107,7 +107,7 @@ class OctreeLeaf extends OctreeNode {
 	// 当前索引缓冲用的索引类型（顶点数跨过 65536 时会在 SHORT/INT 之间切换），render 时需要交给 GPU
 	@Nullable IndexType indexType = null;
 
-	OctreeLeaf(RenderInstance2 instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+	OctreeLeaf(RenderInstance instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		super(instance, thisRef, basePoint, startX, startY, startZ, side);
 	}
 

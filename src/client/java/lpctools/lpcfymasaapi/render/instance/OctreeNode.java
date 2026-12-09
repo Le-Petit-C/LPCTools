@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 import static lpctools.util.MathUtils.square;
 
 abstract class OctreeNode implements QuietAutoCloseable {
-	protected final RenderInstance2 renderInstance;
+	protected final RenderInstance renderInstance;
 	protected final NodeRef thisRef;
 	protected final Vec3 basePoint;
 	protected final int startX, startY, startZ, side;
@@ -50,7 +50,7 @@ abstract class OctreeNode implements QuietAutoCloseable {
 		void notifyChanged();
 	}
 
-	OctreeNode(RenderInstance2 renderInstance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+	OctreeNode(RenderInstance renderInstance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		this.renderInstance = renderInstance;
 		this.thisRef = thisRef;
 		this.basePoint = basePoint;

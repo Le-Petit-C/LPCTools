@@ -93,7 +93,7 @@ class OctreeBranch extends OctreeNode {
 	boolean thisHasRunningTask = false;
 	boolean subHasRunningTask = false;
 
-	OctreeBranch(RenderInstance2 instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
+	OctreeBranch(RenderInstance instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		super(instance, thisRef, basePoint, startX, startY, startZ, side);
 	}
 
