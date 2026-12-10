@@ -24,6 +24,10 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 	}
 
 	@Override public void betweenFrames() {
+		for(RenderTiming timing : RenderTiming.values()) {
+			for(RenderInstance instance : timing.runner())
+				instance.joinPrepare();
+		}
 		taskHeap.pourOut((_, node) -> {
 			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, false), Util.backgroundExecutor())
 				.whenComplete(

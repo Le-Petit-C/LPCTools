@@ -50,11 +50,13 @@ public class RenderInstance implements QuietAutoCloseable {
 	}
 
 	public void render() {
+		// 第一件事就是收掉本帧的走树：它不依赖 context，也不该被后面的任何早退绕过，
+		// 否则 prepareMarker 会被留到下一帧的 startPrepare 才处理（形状改动晚一帧生效）。
+		joinPrepare();
+
 		var context = recordedWorldRenderContext;
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
-
-		preparer.joinPrepare();
 
 		// 1) 先把异步准备好的收尾任务在主线程执行掉：它们会往 encoder 里写顶点/索引缓冲，
 		//    或者在分裂完成后把新节点换进树里，所以必须早于本次绘制。
@@ -120,8 +122,8 @@ public class RenderInstance implements QuietAutoCloseable {
 	private final RenderOption renderOption;
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChangeSwap = new Long2ObjectOpenHashMap<>();
-	private final RenderPreparer preparer = new RenderPreparer(this);
 	private final byte[] emptyBytes;
+	private final RenderPreparer preparer = new RenderPreparer(this);
 	final Long2ObjectOpenHashMap<OctreeNode> renderOctrees = new Long2ObjectOpenHashMap<>();
 
 	static {GlobalRenderPreparer.init();}
@@ -150,6 +152,8 @@ public class RenderInstance implements QuietAutoCloseable {
 	void shapeRefChanged(ShapeRefImpl ref) {
 		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
 	}
+
+	void joinPrepare() { preparer.joinPrepare(); }
 
 	void renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
 		recordedWorldRenderContext = context;
