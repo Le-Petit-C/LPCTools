@@ -85,7 +85,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
             for(Direction d : Direction.values()) {
                 tempPos.set(pos).move(d);
                 int y = tempPos.getY();
-                if(y > minY || y < maxY) continue;
+                if(y < minY || y > maxY) continue;
                 addPendingUpdate(tempPos);
             }
         }
@@ -241,8 +241,8 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
 
         UpdateCounter.updated(result.restorePoses.size());
         BlockPos.MutableBlockPos tempPos = new BlockPos.MutableBlockPos();
-        ++skipSetBlockStateCheck;
         if(chunk != null) {
+            ++skipSetBlockStateCheck;
             try {
                 for (var entry : result.restorePoses.int2ObjectEntrySet()) {
                     BlockState state = entry.getValue();
