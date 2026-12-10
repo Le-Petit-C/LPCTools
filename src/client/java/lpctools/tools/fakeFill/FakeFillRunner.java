@@ -1,9 +1,11 @@
 package lpctools.tools.fakeFill;
 
+import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.*;
 import lpctools.generic.ChunkedTaskInstance;
 import lpctools.generic.UpdateCounter;
 import lpctools.lpcfymasaapi.Registries;
+import lpctools.mixin.client.accessors.ClientboundLevelChunkPacketDataAccessor;
 import lpctools.mixin.client.accessors.LevelAccessor;
 import lpctools.mixinInterfaces.BeforeClientboundLevelChunkWithLightPacketHandle;
 import lpctools.tools.ToolUtils;
@@ -21,7 +23,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -36,7 +40,9 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState, ClientChunkEvents.Load, ClientChunkEvents.Unload,
     BeforeClientboundLevelChunkWithLightPacketHandle, ClientLevelEvents.AfterClientLevelChange, ClientTickEvents.EndTick,
@@ -164,8 +170,8 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
                     int sectionCount = level.getSectionsCount();
                     PalettedContainerFactory factory = level.palettedContainerFactory();
                     ChunkSnapshot snapshot = snapshotFromPacket(packet, sectionCount, factory);
-                    Minecraft.getInstance().execute(()->scheduleInit(snapshot, level, ()->furtherOperation.further(packet)));
-                }).exceptionally(_->{
+                    Minecraft.getInstance().execute(()->scheduleInit(snapshot, level, packet, furtherOperation::further));
+                }, Util.backgroundExecutor()).exceptionally(_->{
                     furtherOperation.further(packet);
                     return null;
                 });
@@ -188,18 +194,39 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         return new ChunkSnapshot(packet.x(), packet.z(), sections);
     }
 
+    private static ClientboundLevelChunkWithLightPacket rebuildPacket(
+        ClientboundLevelChunkWithLightPacket original, ChunkSnapshot snapshot
+    ) {
+        FriendlyByteBuf out = new FriendlyByteBuf(Unpooled.buffer());
+        for(LevelChunkSection section : snapshot.sections()) section.write(out);
+        byte[] buffer = new byte[out.writerIndex()];
+        out.getBytes(0, buffer);
+
+        ClientboundLevelChunkPacketData old = original.chunkData();
+        ClientboundLevelChunkPacketData rebuilt = ClientboundLevelChunkPacketDataAccessor.lpctools$create(
+            new HashMap<>(old.getHeightmaps()),
+            buffer,
+            ((ClientboundLevelChunkPacketDataAccessor) old).lpctools$getBlockEntitiesData()
+        );
+        return new ClientboundLevelChunkWithLightPacket(
+            original.x(), original.z(), rebuilt, original.lightData()
+        );
+    }
+
     private void applyChunkData(FFChunkData data, LevelChunk chunk) {
         assert data.chunk == null;
         data.chunk = chunk;
-        BlockPos.MutableBlockPos tempPos = new BlockPos.MutableBlockPos();
-        UpdateCounter.updated(data.hiddenState.size() * 16);
-        ++skipSetBlockStateCheck;
-        try {
-            for(var entry : data.hiddenState.int2ObjectEntrySet()) {
-                if(entry.getValue() == fillState) continue;
-                chunk.setBlockState(Packed.unpackChunkLocal(entry.getIntKey(), tempPos), fillState);
-            }
-        } finally { --skipSetBlockStateCheck; }
+        if(!data.prefilled) {
+            BlockPos.MutableBlockPos tempPos = new BlockPos.MutableBlockPos();
+            UpdateCounter.updated(data.hiddenState.size() * 16);
+            ++skipSetBlockStateCheck;
+            try {
+                for(var entry : data.hiddenState.int2ObjectEntrySet()) {
+                    if(entry.getValue() == fillState) continue;
+                    chunk.setBlockState(Packed.unpackChunkLocal(entry.getIntKey(), tempPos), fillState);
+                }
+            } finally { --skipSetBlockStateCheck; }
+        }
 
         markChunkDirty(chunk);
     }
@@ -284,12 +311,17 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
             });
     }
 
-    private void scheduleInit(ChunkSnapshot snapshot, ClientLevel checkLevel, Runnable further) {
+    private void scheduleInit(ChunkSnapshot snapshot, ClientLevel checkLevel,
+                              ClientboundLevelChunkWithLightPacket packet,
+                              Consumer<ClientboundLevelChunkWithLightPacket> further) {
         if(checkLevel != Minecraft.getInstance().level || closed) return;
-        taskInstance.scheduleTask(snapshot.x, snapshot.z, callback -> prepareInit(snapshot, null, callback))
+        taskInstance.scheduleTask(snapshot.x, snapshot.z,
+                callback -> prepareInit(snapshot, null, packet, further, callback))
             .whenComplete((_, t)->{
-                if(t != null) chunkData.remove(snapshot.x, snapshot.z);
-                further.run();
+                if(t != null) {
+                    chunkData.remove(snapshot.x, snapshot.z);
+                    further.accept(packet);
+                }
             });
     }
 
@@ -316,13 +348,17 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         // 区块快照必须在主线程完成，异步任务只读快照
         ChunkSnapshot snapshot = ChunkSnapshot.of(chunk);
         UpdateCounter.updated((topY - bottomY) * 16); // 1/16 per block
-        prepareInit(snapshot, chunk, callback);
+        prepareInit(snapshot, chunk, null, null, callback);
     }
 
-    private void prepareInit(ChunkSnapshot snapshot, @Nullable LevelChunk chunk, ChunkedTaskInstance.DelayedCallback callback) {
+    private void prepareInit(ChunkSnapshot snapshot, @Nullable LevelChunk chunk,
+                             @Nullable ClientboundLevelChunkWithLightPacket packet,
+                             @Nullable Consumer<ClientboundLevelChunkWithLightPacket> further,
+                             ChunkedTaskInstance.DelayedCallback callback) {
         final int bottomY = this.bottomY, topY = this.topY;
         BlockState fillState = this.fillState;
         FFChunkData data = new FFChunkData(snapshot.x, snapshot.z);
+        data.prefilled = packet != null;
         chunkData.put(data.x, data.z, data);
         IntCollection[] nearbyPending = new IntCollection[4];
         for(Direction direction : Direction.Plane.HORIZONTAL) {
@@ -338,10 +374,12 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
             else nearbyPending[i] = null;
         }
         callback.task = () -> {
-            initChunk(data, snapshot, nearbyPending, bottomY, topY, fillState);
+            initChunk(data, snapshot, nearbyPending, bottomY, topY, fillState, data.prefilled);
+            ClientboundLevelChunkWithLightPacket rebuilt = packet == null ? null : rebuildPacket(packet, snapshot);
             return () -> {
-				if (chunk != null) onChunkLoad(chunk);
-				return ChunkedTaskInstance.CallbackStatus.CONTINUE;
+                if (rebuilt != null && further != null) further.accept(rebuilt);
+                else if (chunk != null) onChunkLoad(chunk);
+                return ChunkedTaskInstance.CallbackStatus.CONTINUE;
             };
         };
     }
@@ -437,7 +475,8 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         }
     }
 
-    private static void initChunk(FFChunkData data, ChunkSnapshot snapshot, IntCollection[] nearbyPending, int bottomY, int topY, BlockState fillState) {
+    private static void initChunk(FFChunkData data, ChunkSnapshot snapshot, IntCollection[] nearbyPending,
+                                  int bottomY, int topY, BlockState fillState, boolean fillSections) {
         var hiddenState = data.hiddenState;
         ChunkLocalLinkedOpenHashSet floodSeeds = new ChunkLocalLinkedOpenHashSet();
         for(int y = bottomY; y < topY; ++y) {
@@ -459,7 +498,18 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
                 floodSeeds.addAll(collection);
         }
         flood(floodSeeds, null, data, bottomY, topY, null);
-        // setBlockState 在主线程中执行
+        if(fillSections) {
+            for(var entry : hiddenState.int2ObjectEntrySet()) {
+                BlockState oldState = entry.getValue();
+                if(oldState == fillState) continue;
+                int packedPos = entry.getIntKey();
+                int x = Packed.unpackChunkLocalX(packedPos);
+                int y = Packed.unpackChunkLocalY(packedPos);
+                int z = Packed.unpackChunkLocalZ(packedPos);
+                snapshot.sections()[((y - bottomY) >> 4)].setBlockState(x, y & 15, z, fillState);
+            }
+        }
+        // 未预填充时，setBlockState 在主线程中执行
     }
 
     private static ChunkUpdateResult updateChunk(FFChunkData chunkData, int bottomY, int topY, ArrayList<PendedChanges> pendedChanges) {
@@ -535,6 +585,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         final NearbyTaken taken = new NearbyTaken();
         final int x, z;
         LevelChunk chunk;
+        boolean prefilled = false;
         ArrayList<PendedChanges> pendedChanges = null;
 
 		private FFChunkData(int x, int z) { this.x = x; this.z = z; }

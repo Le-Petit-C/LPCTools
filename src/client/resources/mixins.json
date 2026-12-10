@@ -12,6 +12,7 @@
     "accessors.AbstractSignEditScreenAccessor",
     "accessors.AbstractSoundInstanceAccessor",
     "accessors.BlockStatePredictionHandlerAccessor",
+    "accessors.ClientboundLevelChunkPacketDataAccessor",
     "accessors.ClientChunkAccessor",
     "accessors.ClientChunkMapAccessor",
     "accessors.ClientLevelAccessor",
