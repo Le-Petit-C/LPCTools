@@ -1,20 +1,13 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import lpctools.LPCTools;
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicInteger;
 
 class RenderPreparer {
-	private static final AtomicInteger asyncPrepareExecuted = new AtomicInteger(0);
-	private static int mainThreadPrepareExecuted = 0;
-	private static long prepareNanos = 0, waitedNanos = 0;
-
 	private final RenderInstance parent;
 	private final ShapeRefList emptyChangeList = new ShapeRefList();
 	// assert (prepareMarker == null) == (prepareRunner == null)
@@ -29,15 +22,9 @@ class RenderPreparer {
 		if(prepareMarker != null) {
 			if(prepareMarker.complete(null)) {
 				prepareRunner.cancel(false);
-				long startNano = System.nanoTime();
 				runPrepare();
-				prepareNanos += System.nanoTime() - startNano;
 			}
-			else {
-				long startNano = System.nanoTime();
-				prepareRunner.join();
-				waitedNanos += System.nanoTime() - startNano;
-			}
+			else prepareRunner.join();
 			prepareMarker = prepareRunner = null;
 		}
 	}
@@ -56,13 +43,6 @@ class RenderPreparer {
 	}
 
 	private void runPrepare() {
-		int counted;
-		if(Minecraft.getInstance().isSameThread()) counted = ++mainThreadPrepareExecuted;
-		else counted = asyncPrepareExecuted.addAndGet(1);
-		if(counted % 1000 == 0)
-			LPCTools.LOGGER.info("Prepared on \"render thread\":{}, \"background thread\":{}, prepareNanos: {}, waitedNanos: {}",
-				mainThreadPrepareExecuted, asyncPrepareExecuted.get(), prepareNanos, waitedNanos);
-
 		Long2ObjectOpenHashMap<ShapeRefList> changes = this.changes;
 		Vec3 cameraPos = this.cameraPos;
 		LimitedHeap<OctreeNode> taskHeap = this.taskHeap;
