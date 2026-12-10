@@ -25,7 +25,7 @@ abstract class OctreeNode implements QuietAutoCloseable {
 	public abstract void render(RenderPass renderPass, Vec3 cameraPos);
 	protected abstract boolean hasRunningTask();
 	protected abstract void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer);
-	// prepareUpdate 不一定会在主线程被调用，但是保证被调用时 prepare & render 不会在被调用
+	// prepareUpdate 不一定会在主线程被调用，但是保证被调用时 startPrepare & render 不会在被调用
 	// 进行一些准备后返回一个 Supplier<Runnable>
 	// supplier.get() 在异步线程中被调用，可以异步准备数据
 	// 最后得到的 runnable 会被在主线程中调用进行收尾

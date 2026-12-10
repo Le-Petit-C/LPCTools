@@ -1,18 +1,71 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import lpctools.LPCTools;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+
 class RenderPreparer {
+	private static final AtomicInteger asyncPrepareExecuted = new AtomicInteger(0);
+	private static int mainThreadPrepareExecuted = 0;
+	private static long prepareNanos = 0, waitedNanos = 0;
+
 	private final RenderInstance parent;
 	private final ShapeRefList emptyChangeList = new ShapeRefList();
+	// assert (prepareMarker == null) == (prepareRunner == null)
+	private CompletableFuture<Void> prepareMarker, prepareRunner;
+	private Long2ObjectOpenHashMap<ShapeRefList> changes;
+	private Vec3 cameraPos;
+	private LimitedHeap<OctreeNode> taskHeap;
 
 	public RenderPreparer(RenderInstance parent) { this.parent = parent; }
 
-	// 在主线程上同步执行：既要读树（遍历 region 根节点），也要写树（建子节点、分发改动），
-	// 所以不能像 prepareUpdate 那样丢到工作线程上。
-	void prepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, LimitedHeap<OctreeNode> taskHeap) {
+	void joinPrepare() {
+		if(prepareMarker != null) {
+			if(prepareMarker.complete(null)) {
+				prepareRunner.cancel(false);
+				long startNano = System.nanoTime();
+				runPrepare();
+				prepareNanos += System.nanoTime() - startNano;
+			}
+			else {
+				long startNano = System.nanoTime();
+				prepareRunner.join();
+				waitedNanos += System.nanoTime() - startNano;
+			}
+			prepareMarker = prepareRunner = null;
+		}
+	}
+
+	void startPrepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, LimitedHeap<OctreeNode> taskHeap) {
+		joinPrepare();
+		this.changes = changes;
+		this.cameraPos = cameraPos;
+		this.taskHeap = taskHeap;
+		var marker = prepareMarker = new CompletableFuture<>();
+		prepareRunner = CompletableFuture.runAsync(()->prepareAsyncThread(marker), Util.backgroundExecutor());
+	}
+
+	private void prepareAsyncThread(CompletableFuture<Void> marker) {
+		if(marker.complete(null)) runPrepare();
+	}
+
+	private void runPrepare() {
+		int counted;
+		if(Minecraft.getInstance().isSameThread()) counted = ++mainThreadPrepareExecuted;
+		else counted = asyncPrepareExecuted.addAndGet(1);
+		if(counted % 1000 == 0)
+			LPCTools.LOGGER.info("Prepared on \"render thread\":{}, \"background thread\":{}, prepareNanos: {}, waitedNanos: {}",
+				mainThreadPrepareExecuted, asyncPrepareExecuted.get(), prepareNanos, waitedNanos);
+
+		Long2ObjectOpenHashMap<ShapeRefList> changes = this.changes;
+		Vec3 cameraPos = this.cameraPos;
+		LimitedHeap<OctreeNode> taskHeap = this.taskHeap;
 		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
 			ShapeRefList changeList = changes.remove(entry.getLongKey());
 			if(changeList == null) changeList = emptyChangeList;

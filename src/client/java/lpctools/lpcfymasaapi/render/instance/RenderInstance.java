@@ -54,6 +54,8 @@ public class RenderInstance implements QuietAutoCloseable {
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
 
+		preparer.joinPrepare();
+
 		// 1) 先把异步准备好的收尾任务在主线程执行掉：它们会往 encoder 里写顶点/索引缓冲，
 		//    或者在分裂完成后把新节点换进树里，所以必须早于本次绘制。
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -149,12 +151,9 @@ public class RenderInstance implements QuietAutoCloseable {
 		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
 	}
 
-	// 同步执行。prepare 会修改树（建子节点、排 renderOrder、分发改动），而这些状态
-	// render() 与 prepareUpdate() 都要读，所以统一放在主线程做——这也是 hasRunningTask
-	// 只在单线程上读写的约定前提。真正耗时的部分（排序 + 生成字节缓冲）在 prepareUpdate 里异步做。
 	void renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
 		recordedWorldRenderContext = context;
-		preparer.prepare(takeShapeChanges(), context.camera().pos, taskHeap);
+		preparer.startPrepare(takeShapeChanges(), context.camera().pos, taskHeap);
 	}
 
 	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
