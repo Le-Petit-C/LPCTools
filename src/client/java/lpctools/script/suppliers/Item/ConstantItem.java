@@ -28,7 +28,7 @@ public class ConstantItem extends AbstractScript implements IItemSupplier {
 	@Override public @NotNull ScriptNotNullSupplier<Item>
 	compileNotNull(CompileEnvironment environment) {
 		var item = this.item;
-		return map->item;
+		return _->item;
 	}
 	
 	@Override public @Nullable JsonElement getAsJsonElement() {return new JsonPrimitive(DataUtils.getItemId(item));}
@@ -63,6 +63,7 @@ public class ConstantItem extends AbstractScript implements IItemSupplier {
 					screen.setParent(client.gui.screen());
 					client.gui.setScreen(null);// TODO check
 					Minecraft.getInstance().setScreenAndShow(screen);
+					return true;
 				}
 			);
 		}

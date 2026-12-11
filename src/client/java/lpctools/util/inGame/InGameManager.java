@@ -2,19 +2,16 @@ package lpctools.util.inGame;
 
 import com.mojang.brigadier.CommandDispatcher;
 import lpctools.generic.GenericUtils;
-import lpctools.mixin.client.accessors.EntityAccessor;
-import lpctools.mixin.client.accessors.LevelAccessor;
-import lpctools.mixin.client.accessors.LocalPlayerAccessor;
-import lpctools.mixin.client.accessors.MultiPlayerGameModeAccessor;
+import lpctools.mixin.client.accessors.*;
 import lpctools.mixinData.MixinData;
 import lpctools.mixinData.MultiPlayerGameModeExtraData;
 import lpctools.util.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.*;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
@@ -144,7 +141,8 @@ public class InGameManager {
 
 	public ClientPacketListener getConnection() { return player.connection; }
 	public void send(final Packet<?> packet) { getConnection().send(packet); }
-	public CommandDispatcher<ClientSuggestionProvider> getCommands() { return getConnection().getCommands(); }
+	@SuppressWarnings("unchecked")
+	public CommandDispatcher<SuggestionContext> getCommands() { return ((CommandBoxAccessor<SuggestionContext>)getConnection().commandSuggestions()).getDispatcher(); }
 	public void sendCommand(String command) { getConnection().sendCommand(command); }
 	public void sendChat(String message) { getConnection().sendChat(message); }
 

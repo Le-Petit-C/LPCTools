@@ -3,6 +3,7 @@ package lpctools.lpcfymasaapi.screen;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.render.GuiContext;
+import lpctools.util.RenderUtils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,7 +28,7 @@ public class SelectionScreen<T> extends GuiBase {
 	public interface IOption<T> {
 		@NotNull Component getName();
 		@Nullable Component getComment();
-		void onSelected(int yourDepth, SelectionScreen<T> screen);
+		boolean onSelected(int yourDepth, SelectionScreen<T> screen);
 	}
 	@SuppressWarnings("unused")
 	public static class OptionNode<T> implements IOption<T> {
@@ -58,8 +59,9 @@ public class SelectionScreen<T> extends GuiBase {
 		}
 		@Override public @NotNull Component getName() { return name; }
 		@Override public @Nullable Component getComment() { return comment; }
-		@Override public void onSelected(int yourDepth, SelectionScreen<T> screen) {
+		@Override public boolean onSelected(int yourDepth, SelectionScreen<T> screen) {
 			screen.setOptionList(yourDepth + 1, subOptionSupplier.get());
+			return true;
 		}
 	}
 	public static class OptionLeaf<T> implements IOption<T> {
@@ -74,9 +76,10 @@ public class SelectionScreen<T> extends GuiBase {
 		public OptionLeaf(T callbackVal, @NotNull Component name) { this(callbackVal, name, null); }
 		@Override public @NotNull Component getName() { return name; }
 		@Override public @Nullable Component getComment() { return comment; }
-		@Override public void onSelected(int yourDepth, SelectionScreen<T> screen) {
+		@Override public boolean onSelected(int yourDepth, SelectionScreen<T> screen) {
 			screen.applyCallback(callbackVal);
 			screen.closeGui(true);
+			return true;
 		}
 	}
 	
@@ -188,14 +191,14 @@ public class SelectionScreen<T> extends GuiBase {
 		this.callback = callback;
 	}
 	
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor context) {
 		var client = Minecraft.getInstance();
 		double dMouseX = client.mouseHandler.getScaledXPos(client.getWindow());
 		double dMouseY = client.mouseHandler.getScaledYPos(client.getWindow());
 		tickScrollBarInfo(scrollBarInfo, millisTimer);
 		var parent = getParent();
-		if(parent != null) parent.extractRenderState(context, -1, -1, deltaTicks);
-		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		if(parent != null) context.extractWithoutMouse(()->parent.extractRenderState(context));
+		super.extractRenderState(context);
 		double position = ScrollBarInfo.getPosition(scrollBarInfo);
 		int startIndex = getListIndexAtX(position, 0), endIndex = getListIndexAtX(position + getScreenWidth(), optionList.size() - 1);
 		GuiContext malilibContext = GuiContext.fromGuiGraphics(context);
@@ -399,7 +402,9 @@ public class SelectionScreen<T> extends GuiBase {
 						tx = (int) mouseX;
 						ty = (int) translatedMouseY;
 					}
-					button.render(malilibContext, tx, ty, highlight);
+					try(var _ = RenderUtils.setMousePos(malilibContext, tx, ty)) {
+						button.render(malilibContext, highlight);
+					}
 				}
 			} finally {
 				malilibContext.pose().popMatrix();

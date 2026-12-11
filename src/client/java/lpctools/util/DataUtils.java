@@ -12,6 +12,8 @@ import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -44,7 +46,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Array;
 import java.util.*;
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -78,8 +79,13 @@ public class DataUtils {
         if(client.level == null) return ItemStack.EMPTY;
         try{
             return item.getDefaultInstance();
-        }catch(RuntimeException e){
-            return ItemStack.EMPTY;
+        } catch(RuntimeException e){
+            item.builtInRegistryHolder().bindComponents(
+                DataComponentMap.builder()
+                    .set(DataComponents.ITEM_MODEL, BuiltInRegistries.ITEM.getKey(item))
+                    .build()
+            );
+            return item.getDefaultInstance();
         }
     }
     // 组件不可用时退回注册名（注册名不依赖组件，恒可用）

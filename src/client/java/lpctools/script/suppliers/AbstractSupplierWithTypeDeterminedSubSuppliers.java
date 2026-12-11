@@ -77,7 +77,10 @@ public abstract class AbstractSupplierWithTypeDeterminedSubSuppliers extends Abs
 	protected ArrayList<Object> buildWidgets(ArrayList<Object> res){
 		for(var storage : getSubSuppliers()){
 			ButtonBase button = new WidthAutoAdjustButtonGeneric(getDisplayWidget(), 0, 0, 20, storage.argumentName.getString(), null);
-			button.setActionListener((b, m)->storage.chooseSupplier(this));
+			button.setActionListener((_, _)->{
+				storage.chooseSupplier(this);
+				return true;
+			});
 			res.add(button);
 			//但是这样的问题是用户更改语言后按钮名称不会更新
 			//TODO

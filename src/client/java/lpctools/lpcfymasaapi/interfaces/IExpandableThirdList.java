@@ -15,8 +15,8 @@ public interface IExpandableThirdList extends IThirdListBase{
     String expandedKey = "expanded";
     default ILPCUniqueConfigBase.ButtonOption thirdListIconPreset(){return thirdListIconPreset(this);}
     static ILPCUniqueConfigBase.ButtonOption thirdListIconPreset(BooleanSupplier getExpandState, BooleanConsumer setExpandState){
-        return new ILPCUniqueConfigBase.ButtonOption(-1, (button, mouseButton)->setExpandState.accept(!getExpandState.getAsBoolean()), null,
-            ILPCUniqueConfigBase.iconButtonAllocator(getExpandState.getAsBoolean() ? MaLiLibIcons.ARROW_UP : MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER));
+        return new ILPCUniqueConfigBase.ButtonOption(-1, (_, _)->setExpandState.accept(!getExpandState.getAsBoolean()),
+            null, ILPCUniqueConfigBase.iconButtonAllocator(getExpandState.getAsBoolean() ? MaLiLibIcons.ARROW_UP : MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER));
     }
     static ILPCUniqueConfigBase.ButtonOption thirdListIconPreset(IExpandableThirdList config){
         return thirdListIconPreset(config::isExpanded, config::setExpanded);

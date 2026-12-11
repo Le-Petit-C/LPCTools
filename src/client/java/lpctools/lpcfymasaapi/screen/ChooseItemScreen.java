@@ -34,7 +34,7 @@ public class ChooseItemScreen extends GuiBase {
 			Identifier testId = Identifier.tryParse(text);
 			if(testId != null) idTest = obj->obj.getNamespace().contains(testId.getNamespace())
 				&& obj.getPath().contains(testId.getPath());
-			else idTest = o->false;
+			else idTest = _->false;
 			searchedItems.clear();
 			for(T obj : items){
 				Item item = toItem.apply(obj);
@@ -101,9 +101,10 @@ public class ChooseItemScreen extends GuiBase {
 				int index = (a + shift) * width + b;
 				if(index >= searchedItems.size()) break break1;
 				SearchResult result = searchedItems.get(index);
-				addButton(new ItemButton(result.renderItem, x, y, result.hoverStrings), (button, mouseButton)->{
+				addButton(new ItemButton(result.renderItem, x, y, result.hoverStrings), (_, _)->{
 					result.chosenCallback.run();
 					closeGui(true);
+					return true;
 				});
 				x += w;
 			}
@@ -120,14 +121,14 @@ public class ChooseItemScreen extends GuiBase {
 		if(shift != lastShift) needInitGui = true;
 		return true;
 	}
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks) {
+	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext) {
 		if(needInitGui){
 			initGui();
 			needInitGui = false;
 		}
 		Screen parent = getParent();
-		if(parent != null) parent.extractRenderState(drawContext, 0, 0, partialTicks);
-		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+		if(parent != null) drawContext.extractWithoutMouse(()->parent.extractRenderState(drawContext));
+		super.extractRenderState(drawContext);
 	}
 	@Override public boolean isPauseScreen() {
 		var parent = getParent();

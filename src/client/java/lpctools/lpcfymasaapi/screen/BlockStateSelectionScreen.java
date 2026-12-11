@@ -22,6 +22,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -67,7 +68,7 @@ public class BlockStateSelectionScreen extends GuiBase {
 	}
 
 	/** 一个可点击的条目：画什么、点了做什么（悬停文本由 {@link BlockStateSelection#buildHoverStrings()} 给出） */
-	private record Entry(BlockStateSelection shown, Runnable chosen) {}
+	private record Entry(BlockStateSelection shown, BooleanSupplier chosen) {}
 
 	public BlockStateSelectionScreen(@Nullable Screen parent, List<Block> blocks, @Nullable List<TagKey<Block>> tags,
 	                                 int width, int height, Consumer<BlockStateSelection> callback) {
@@ -160,25 +161,28 @@ public class BlockStateSelectionScreen extends GuiBase {
 			&& id.getPath().contains(testId.getPath());
 	}
 
-	private void choose(BlockStateSelection selection) {
+	private boolean choose(BlockStateSelection selection) {
 		callback.accept(selection);
 		closeGui(true);
+		return true;
 	}
 
-	private void openStates(Block block) {
+	private boolean openStates(Block block) {
 		mode = Mode.STATES;
 		stateOwner = block;
 		shift = 0;
 		refreshEntries();
 		needInitGui = true;
+		return true;
 	}
 
-	private void setMode(Mode newMode) {
+	private boolean setMode(Mode newMode) {
 		mode = newMode;
 		stateOwner = null;
 		shift = 0;
 		refreshEntries();
 		needInitGui = true;
+		return true;
 	}
 
 	@Override public void initGui() {
@@ -236,7 +240,7 @@ public class BlockStateSelectionScreen extends GuiBase {
 					if(index >= entries.size()) break break1;
 					Entry entry = entries.get(index);
 					addButton(new BlockStateSelectionButton(entry.shown(), x, y, w - 2, h - 2, entry.shown().buildHoverStrings()),
-						(_, _) -> entry.chosen().run());
+						(_, _) -> entry.chosen().getAsBoolean());
 					x += w;
 				}
 				y += h;
@@ -250,6 +254,7 @@ public class BlockStateSelectionScreen extends GuiBase {
 						selectedProperties = selection.requiredProperties();
 						refreshEntries();
 						needInitGui = true;
+						return true;
 					});
 					x += w;
 				}
@@ -270,14 +275,14 @@ public class BlockStateSelectionScreen extends GuiBase {
 		return true;
 	}
 
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks) {
+	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext) {
 		if(needInitGui) {
 			initGui();
 			needInitGui = false;
 		}
 		Screen parent = getParent();
-		if(parent != null) parent.extractRenderState(drawContext, 0, 0, partialTicks);
-		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+		if(parent != null) drawContext.extractWithoutMouse(()->parent.extractRenderState(drawContext));
+		super.extractRenderState(drawContext);
 		int y = y0;
 		for(int i = 0, iMax = Math.min(height, stateSelections.size() - shift); i < iMax; ++i) {
 			int x = x0;

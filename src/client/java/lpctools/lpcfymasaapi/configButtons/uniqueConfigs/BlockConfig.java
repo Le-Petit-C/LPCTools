@@ -2,7 +2,6 @@ package lpctools.lpcfymasaapi.configButtons.uniqueConfigs;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
@@ -27,9 +26,9 @@ public class BlockConfig extends LPCUniqueConfigBase implements SimpleDirtyImpl 
 		this.block = this.defaultValue = defaultValue;
 	}
 	@Override public void getButtonOptions(ButtonOptionArrayList res) {
-		res.add(-1, (IButtonActionListener) null, null, (x, y, w, h, key, listener, consumer, reset)->
+		res.add(-1, (IButtonActionListenHandler) null, null, (x, y, w, h, _, _, consumer, _)->
 			consumer.addButton(new ItemButton(block.asItem(), x + w / 2, y + h / 2, List.of(block.getName().getString(), DataUtils.getBlockId(block))), null));
-		res.add(1, (b, m)->chooseBlock(), block.getName()::getString, buttonGenericAllocator);
+		res.add(1, (_, _)->chooseBlock(), block.getName()::getString, buttonGenericAllocator);
 	}
 	public Block getBlock(){return block;}
 	

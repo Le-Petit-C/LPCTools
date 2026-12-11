@@ -45,6 +45,7 @@ public class ClickSlot extends AbstractSupplierWithTypeDeterminedSubSuppliers im
 				if(mouseButton == 0) slotActionType = (idx >= arr.length - 1) ? arr[0] : arr[idx + 1];
 				else slotActionType = (idx <= 0) ? arr[arr.length - 1] : arr[idx - 1];
 				finalButton.setDisplayString(slotActionType.name());
+				return true;
 			});
 			actionTypeButton = finalButton;
 		}

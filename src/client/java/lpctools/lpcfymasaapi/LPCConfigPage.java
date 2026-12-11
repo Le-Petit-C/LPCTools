@@ -13,11 +13,11 @@ import fi.dy.masa.malilib.util.FileUtils;
 import fi.dy.masa.malilib.util.data.json.JsonUtils;
 import fi.dy.masa.malilib.util.data.ModInfo;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.IButtonActionListenHandler;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigBase;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
@@ -225,20 +225,19 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
             if(getListWidget() instanceof WidgetListConfigOptions widget)
                 widget.markConfigsModified();
         }
-        
-        @Override
-        public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks) {
+
+        @Override public void extractRenderState(@NotNull GuiGraphicsExtractor extractor) {
             if(needUpdate) {
                 initGui();
                 needUpdate = false;
             }
-            super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+            super.extractRenderState(extractor);
             
-            GuiUtils.renderInfoWidgets(infoWidgets, drawContext, mouseX, mouseY);
+            GuiUtils.renderInfoWidgets(infoWidgets, extractor);
         }
         
-        private record ButtonListener(int index, ConfigPageInstance parent) implements IButtonActionListener {
-            @Override public void actionPerformedWithButton(ButtonBase button, int mouseButton) {parent.select(index);}
+        private record ButtonListener(int index, ConfigPageInstance parent) implements IButtonActionListenHandler {
+            @Override public void listenAction(ButtonBase button, int mouseButton) { parent.select(index); }
         }
     }
 }

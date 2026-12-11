@@ -32,8 +32,8 @@ public class WidgetWrapper extends HoveredClickableWidget{
 		setHeight(widget.getHeight());
 	}
 	
-	@Override public void postRenderHovered(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, boolean selected){
-		widget.postRenderHovered(GuiContext.fromGuiGraphics(drawContext), mouseX, mouseY, selected);
+	@Override public void postRenderHovered(GuiGraphicsExtractor drawContext, boolean selected){
+		widget.postRenderHovered(GuiContext.fromGuiGraphics(drawContext), selected);
 	}
 	@Override public void setX(int x) {
 		super.setX(x);
@@ -48,8 +48,8 @@ public class WidgetWrapper extends HoveredClickableWidget{
 	@Override public int getWidth() {return widget.getWidth();}
 	@Override public int getHeight() {return widget.getHeight();}
 	@Override protected void updateWidgetNarration(@NonNull NarrationElementOutput builder) {}
-	@Override protected void extractWidgetRenderState(@NonNull GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-		widget.render(GuiContext.fromGuiGraphics(context), mouseX, mouseY, widget.isMouseOver(mouseX, mouseY) || this == screen.getFocused() || this == screen.getScriptFocused());
+	@Override protected void extractWidgetRenderState(@NonNull GuiGraphicsExtractor context) {
+		widget.render(GuiContext.fromGuiGraphics(context), widget.isMouseOver(context.mouseX(), context.mouseY()) || this == screen.getFocused() || this == screen.getScriptFocused());
 	}
 	@Override public boolean mouseClicked(@NonNull MouseButtonEvent click, boolean doubleClick) {
 		return widget.onMouseClicked(click, doubleClick);

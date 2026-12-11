@@ -26,7 +26,7 @@ public class ConstantBlock extends AbstractScript implements IBlockSupplier {
 	private @Nullable WidthAutoAdjustButtonGeneric selectButton;
 	public ConstantBlock(IScriptWithSubScript parent) {super(parent);}
 	@Override public @NotNull ScriptNotNullSupplier<Block>
-	compileNotNull(CompileEnvironment environment) {return map->block;}
+	compileNotNull(CompileEnvironment environment) {return _->block;}
 	
 	@Override public @Nullable JsonElement getAsJsonElement() {
 		return new JsonPrimitive(DataUtils.getBlockId(block));
@@ -64,6 +64,7 @@ public class ConstantBlock extends AbstractScript implements IBlockSupplier {
 					screen.setParent(client.gui.screen());
 					client.gui.setScreen(null); // TODO check
 					Minecraft.getInstance().setScreenAndShow(screen);
+					return true;
 				}
 			);
 		}

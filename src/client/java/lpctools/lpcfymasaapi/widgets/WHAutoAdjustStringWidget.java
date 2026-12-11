@@ -48,9 +48,9 @@ public class WHAutoAdjustStringWidget extends WidgetBase {
 		needUpdateSize = true;
 	}
 	
-	@Override public void render(GuiContext context, int mouseX, int mouseY, boolean selected) {
+	@Override public void render(GuiContext context, boolean selected) {
 		tryUpdateSize();
-		super.render(context, mouseX, mouseY, selected);
+		super.render(context, selected);
 		int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 		context.fill(x - 2, y - 2, x + w + 2, y, frameColor);
 		context.fill(x - 2, y + h, x + w + 2, y + h + 2, frameColor);

@@ -15,7 +15,7 @@ public class GuiUtils {
         return client.gui.screen() != null && /*client.getOverlay() == null &&*/ client.player != null;
     }
     
-    public static void renderInfoWidgets(Object2LongOpenHashMap<WidgetBase> infoWidgets, GuiGraphicsExtractor drawContext, int mouseX, int mouseY){
+    public static void renderInfoWidgets(Object2LongOpenHashMap<WidgetBase> infoWidgets, GuiGraphicsExtractor drawContext){
         ArrayList<WidgetBase> removedWidgets = null;
         long currentTimeMillis = System.currentTimeMillis();
         for(var entry : infoWidgets.object2LongEntrySet()){
@@ -24,7 +24,7 @@ public class GuiUtils {
                 if(removedWidgets == null) removedWidgets = new ArrayList<>();
                 removedWidgets.add(widget);
             }
-            else widget.render(GuiContext.fromGuiGraphics(drawContext), mouseX, mouseY, widget.isMouseOver(mouseX, mouseY));
+            else widget.render(GuiContext.fromGuiGraphics(drawContext), widget.isMouseOver(drawContext.mouseX(), drawContext.mouseY()));
         }
         if(removedWidgets != null) removedWidgets.forEach(infoWidgets::removeLong);
     }

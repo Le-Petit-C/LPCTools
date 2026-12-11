@@ -26,9 +26,9 @@ public class BlockStateSelectionButton extends ButtonBase {
 		this(selection, x - iconSize / 2, y - iconSize / 2, iconSize, iconSize, hoverStrings);
 	}
 
-	@Override public void render(GuiContext context, int mouseX, int mouseY, boolean selected) {
-		super.render(context, mouseX, mouseY, selected);
-		hovered = isMouseOver(mouseX, mouseY);
+	@Override public void render(GuiContext context,  boolean selected) {
+		super.render(context, selected);
+		hovered = isMouseOver(context.mouseX(), context.mouseY());
 		if(hovered && enabled) context.fill(x, y, x + width, y + height, 0x3fffffff);
 		selection.render(context, x + (width - iconSize) / 2, y + (height - iconSize) / 2);
 	}

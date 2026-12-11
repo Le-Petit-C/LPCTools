@@ -34,10 +34,13 @@ public abstract class AbstractOperatorResultSupplier<T extends Operators.SignBas
 		super.buildWidgets(res);
 		var button = new WidthAutoAdjustButtonGeneric(getDisplayWidget(), 0, 0, 20, signInfo.getDisplayString(operatorSign), null);
 		button.setActionListener(
-			(bt, mouseButton)->signInfo.mouseButtonClicked(operatorSign, mouseButton == 0, val -> {
-				operatorSign = val;
-				button.setDisplayString(signInfo.getDisplayString(operatorSign));
-			})
+			(_, mouseButton)->{
+				signInfo.mouseButtonClicked(operatorSign, mouseButton == 0, val -> {
+					operatorSign = val;
+					button.setDisplayString(signInfo.getDisplayString(operatorSign));
+				});
+				return true;
+			}
 		);
 		res.add(signPosition, button);
 		return res;

@@ -1,5 +1,6 @@
 package lpctools.debugs.ThreeBodyDisplay;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -7,7 +8,6 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import fi.dy.masa.malilib.util.data.Color4f;
 import lpctools.LPCTools;
@@ -16,8 +16,8 @@ import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
 import lpctools.lpcfymasaapi.render.translucentShapes.*;
 import lpctools.util.RenderUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTranslucentRenderContext;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.util.Mth;
 import org.joml.*;
@@ -26,8 +26,6 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.lang.Math;
 import java.nio.ByteBuffer;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.function.Supplier;
 
 import static lpctools.debugs.ThreeBodyDisplay.ThreeBodyDisplay.*;
@@ -174,7 +172,7 @@ class Runner implements QuietAutoCloseable, Registries.WorldPreMainRender, Level
 		if(gridVertexBuffer != null) gridVertexBuffer.close();
 	}
 	
-	@Override public void beforeTranslucentTerrain(@NonNull LevelRenderContext ignored) {
+	@Override public void beforeTranslucentTerrain(@NonNull LevelTranslucentRenderContext ignored) {
 		var context = recordedContext;
 		dataBuffer.clear();
 		var camPos = context.camera().pos;
@@ -212,9 +210,8 @@ class Runner implements QuietAutoCloseable, Registries.WorldPreMainRender, Level
 		Matrix4f identity = new Matrix4f();
 		GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
 			.writeTransform(RenderSystem.getModelViewMatrixCopy(), colorModulator, offset, identity);
-		try (RenderPass renderPass = commandEncoder
-			.createRenderPass(renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
-			renderPass.setPipeline(RenderSystem.getCompiledPipeline(LPCRenderPipelines.spherePipeline));
+		try (RenderPass renderPass = RenderUtils.createRenderPassDefault(commandEncoder, renderPassLabel, colorAttachmentView, depthAttachmentView)) {
+			renderPass.setPipeline(RenderSystem.getCompiledPipeline(LPCRenderPipelines.spherePipeline, renderPass.activeSubpass()));
 			RenderSystem.bindDefaultUniforms(renderPass);
 			renderPass.setUniform("DynamicTransforms", dynamicTransforms);
 			renderPass.setIndexBuffer(indexBuffer, IndexType.SHORT);
@@ -238,9 +235,8 @@ class Runner implements QuietAutoCloseable, Registries.WorldPreMainRender, Level
 				colorModulator.set(lineColor.r, lineColor.g, lineColor.b, (float)projectionAlpha.getDoubleValue());
 				GpuBufferSlice starDropLineTransforms = RenderSystem.getDynamicUniforms()
 					.writeTransform(modelView, colorModulator, zeroOffset, identity);
-				try (RenderPass renderPass = commandEncoder
-					.createRenderPass(renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
-					renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+				try (RenderPass renderPass = RenderUtils.createRenderPassDefault(commandEncoder, renderPassLabel, colorAttachmentView, depthAttachmentView)) {
+					renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, renderPass.activeSubpass()));
 					RenderSystem.bindDefaultUniforms(renderPass);
 					renderPass.setUniform("DynamicTransforms", starDropLineTransforms);
 					renderPass.setIndexBuffer(dropCircleIndexBuffer, IndexType.INT);
@@ -261,9 +257,8 @@ class Runner implements QuietAutoCloseable, Registries.WorldPreMainRender, Level
 			colorModulator.set(color.r, color.g, color.b, color.a);
 			GpuBufferSlice gridTransforms = RenderSystem.getDynamicUniforms()
 				.writeTransform(modelView, colorModulator, zeroOffset, identity);
-			try (RenderPass renderPass = commandEncoder
-				.createRenderPass(renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
-				renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+			try (RenderPass renderPass = RenderUtils.createRenderPassDefault(commandEncoder, renderPassLabel, colorAttachmentView, depthAttachmentView)) {
+				renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, renderPass.activeSubpass()));
 				RenderSystem.bindDefaultUniforms(renderPass);
 				renderPass.setUniform("DynamicTransforms", gridTransforms);
 				renderPass.setVertexBuffer(0, gridVertexBuffer.slice());

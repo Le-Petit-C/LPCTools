@@ -8,7 +8,7 @@ import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.IKeybindConfigGui;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetConfigOption;
@@ -41,9 +41,9 @@ public abstract class WidgetConfigOptionMixin extends WidgetConfigOptionBase<Gui
     @Inject(method = "addConfigOption", at = @At(value = "TAIL"), remap = false, cancellable = true)
     void buttonCustomizeInjection(int x, int y, int labelWidth, int configWidth, IConfigBase config, CallbackInfo ci){
         if(config instanceof ButtonBaseProvider buttonConsumer){
-            buttonConsumer.addButtons(x, y, zLevel, labelWidth, configWidth, new ButtonConsumer() {
-                @Override public <T extends ButtonBase> T addButton(T button, IButtonActionListener listener) {
-                    return WidgetConfigOptionMixin.this.addButton(button, listener);
+            buttonConsumer.addButtons(x, y, labelWidth, configWidth, new ButtonConsumer() {
+                @Override public <T extends ButtonBase> T addButton(T button, IButtonActionHandler handler) {
+                    return WidgetConfigOptionMixin.this.addButton(button, handler);
                 }
                 @Override public GuiTextFieldGeneric createTextField(int x, int y, int width, int height) {
                     return WidgetConfigOptionMixin.this.createTextField(x, y, width, height);
@@ -69,9 +69,7 @@ public abstract class WidgetConfigOptionMixin extends WidgetConfigOptionBase<Gui
                 @Override public WidgetListConfigOptionsBase<?, ?> getWidgetListConfigOptionsBase() {
                     return parent;
                 }
-                @Override public Font getTextRenderer() {
-                    return textRenderer;
-                }
+                @Override public Font getTextRenderer() { return textRenderer; }
             });
             ci.cancel();
         }

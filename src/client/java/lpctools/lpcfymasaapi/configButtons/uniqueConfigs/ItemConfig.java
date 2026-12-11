@@ -2,7 +2,6 @@ package lpctools.lpcfymasaapi.configButtons.uniqueConfigs;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
@@ -24,10 +23,10 @@ public class ItemConfig extends LPCUniqueConfigBase {
 		this.item = this.defaultValue = defaultValue;
 	}
 	@Override public void getButtonOptions(ButtonOptionArrayList res) {
-		res.add(-1, (IButtonActionListener) null, null, (x, y, w, h, key, listener, consumer, reset)->
+		res.add(-1, (IButtonActionListenHandler) null, null, (x, y, w, h, _, _, consumer, _)->
 			consumer.addButton(new ItemButton(item, x + w / 2, y + h / 2, List.of(DataUtils.getItemDisplayName(item), DataUtils.getItemId(item))), null));
 		// 用 lambda 而不是 getName(...)::getString：后者会立刻求值，进入世界前没有物品组件会抛异常
-		res.add(1, (b, m)->chooseBlock(), ()->DataUtils.getItemDisplayName(item), buttonGenericAllocator);
+		res.add(1, (_, _)->chooseBlock(), ()->DataUtils.getItemDisplayName(item), buttonGenericAllocator);
 	}
 	public Item getItem(){return item;}
 	public void setBlock(Item item){

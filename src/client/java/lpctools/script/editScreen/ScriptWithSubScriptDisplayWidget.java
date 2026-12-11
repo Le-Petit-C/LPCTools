@@ -30,7 +30,10 @@ public class ScriptWithSubScriptDisplayWidget extends ScriptDisplayWidget{
 		super(script);
 		expandButton = new ButtonGeneric(0, 0, 20, 20, "");
 		expandButton.setIconAlignment(LeftRight.CENTER);
-		expandButton.setActionListener(((button, mouseButton) -> toggleExtended()));
+		expandButton.setActionListener(((_, _) -> {
+			toggleExtended();
+			return true;
+		}));
 		updateIcon();
 	}
 	
@@ -121,10 +124,10 @@ public class ScriptWithSubScriptDisplayWidget extends ScriptDisplayWidget{
 		}
 	}
 	
-	@Override public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	@Override public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor context) {
 		tryUpdate();
-		super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
-		expandButton.render(GuiContext.fromGuiGraphics(context), mouseX, mouseY, expandButton.isMouseOver(mouseX, mouseY));
+		super.extractWidgetRenderState(context);
+		expandButton.render(GuiContext.fromGuiGraphics(context), expandButton.isMouseOver(context.mouseX(), context.mouseY()));
 		renderExpandGuidelines(context);
 	}
 	

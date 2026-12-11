@@ -83,13 +83,16 @@ public class ChooseScreen extends GuiBase {
 							screen1.resetY();
 							screen1.initGui();
 						}
+						else return false;
+						return true;
 					});
 				}
 			});
 			if(screen.hasCancelButton) screen.addButton(allocateCenterAt(x, y.intValue(), Component.translatable(cancelKey).getString(), textRenderer),
-				(button, mouse) -> {
+				(_, _) -> {
 				if(screen.chooseParent == null) screen.closeGui(true);
 				else Minecraft.getInstance().setScreenAndShow(screen.chooseParent);
+				return true;
 			});
 		}
 	}
@@ -123,7 +126,7 @@ public class ChooseScreen extends GuiBase {
 				searchText = text.getValue();
 				searchedOptions = options.search(searchText);
 				resetY();
-				clearButtons();
+				clearElements();
 				searchedOptions.buildButtons(this, font);
 				return false;
 			});
@@ -141,13 +144,13 @@ public class ChooseScreen extends GuiBase {
 		int w = calculateTextButtonWidth(text, textRenderer, 20);
 		return new ButtonGeneric(centerX - w / 2, centerY - buttonHeight / 2, w, buttonHeight, text);
 	}
-	private void renderChooseParents(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks){
-		if(chooseParent != null) chooseParent.renderChooseParents(drawContext, 0, 0, partialTicks);
-		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+	private void renderChooseParents(GuiGraphicsExtractor drawContext){
+		if(chooseParent != null) drawContext.extractWithoutMouse(() -> chooseParent.renderChooseParents(drawContext));
+		super.extractRenderState(drawContext);
 	}
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks) {
-		if (this.getParent() != null) this.getParent().extractRenderState(drawContext, 0, 0, partialTicks);
-		renderChooseParents(drawContext, mouseX, mouseY, partialTicks);
+	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext) {
+		if (getParent() != null) drawContext.extractWithoutMouse(()->getParent().extractRenderState(drawContext));
+		renderChooseParents(drawContext);
 	}
 	@Override public boolean isPauseScreen() {
 		var parent = getParent();

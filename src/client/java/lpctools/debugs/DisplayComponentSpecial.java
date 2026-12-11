@@ -7,6 +7,7 @@ import lpctools.util.DataUtils;
 import lpctools.util.inGame.InGameManager;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.network.chat.*;
+import net.minecraft.util.Unit;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -36,13 +37,13 @@ public class DisplayComponentSpecial implements ToolUtils.ToolRunner, ClientRece
 		try {
 			InGameManager manager = InGameManager.get();
 			if(manager == null) return;
-			component.visit(this::processSingleComponent, Style.EMPTY);
+			component.visitWithoutResult(this::processSingleComponent, Style.EMPTY);
 		} finally {
 			componentFromSelf = false;
 		}
 	}
 
-	private Optional<?> processSingleComponent(Style style, String contents) {
+	private Optional<Unit> processSingleComponent(Style style, String contents) {
 		if(style.getClickEvent() instanceof ClickEvent event) {
 			DataUtils.clientMessage(
 				Component.literal("Component \"")

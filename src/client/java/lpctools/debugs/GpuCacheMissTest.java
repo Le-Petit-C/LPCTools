@@ -1,11 +1,11 @@
 package lpctools.debugs;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ArrayOptionListConfig;
@@ -22,8 +22,6 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.Random;
 
 import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
@@ -219,12 +217,10 @@ public class GpuCacheMissTest {
 			GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
 				.writeTransform(RenderSystem.getModelViewMatrixCopy().translate(context.camera().pos.toVector3f().mul(-1)),
 					new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-			try(RenderPass renderPass = RenderSystem.getDevice()
-				.createCommandEncoder()
-				.createRenderPass(() -> "LPCTools Vertex Cache Miss Test",
-					colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())){
+			try(RenderPass renderPass = RenderUtils.createRenderPassDefault(RenderSystem.getDevice().createCommandEncoder(),
+				() -> "LPCTools Vertex Cache Miss Test", colorAttachmentView, depthAttachmentView)) {
 				RenderSystem.bindDefaultUniforms(renderPass);
-				renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderPipeline));
+				renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderPipeline, renderPass.activeSubpass()));
 				renderPass.setUniform("DynamicTransforms", dynamicTransforms);
 				renderPass.setVertexBuffer(0, vertexBuffer.slice());
 				renderPass.setIndexBuffer(indexBuffer, indexType);

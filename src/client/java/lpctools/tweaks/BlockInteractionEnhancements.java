@@ -15,7 +15,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.Level;
@@ -24,6 +26,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
@@ -125,8 +128,9 @@ public class BlockInteractionEnhancements {
 						String command = String.format(commandPrefix + " %d %d %d minecraft:air", pos.getX(), pos.getY(), pos.getZ());
 						manager.sendCommand(command);
 					}
-					var blockSoundGroup = state.getSoundType();
-					manager.playLocalSound(pos, blockSoundGroup.getBreakSound(), SoundSource.BLOCKS, (blockSoundGroup.getVolume() + 1.0F) / 2.0F, blockSoundGroup.getPitch() * 0.8F, false);
+					BlockSoundSet blockSoundGroup = state.getSounds(manager.level);
+					Optional<Holder<SoundEvent>> breakSound = blockSoundGroup.breakSound();
+					breakSound.ifPresent(soundEventHolder -> manager.playLocalSound(pos, soundEventHolder.value(), SoundSource.BLOCKS, (blockSoundGroup.volume() + 1.0F) / 2.0F, blockSoundGroup.pitch() * 0.8F, false));
 					manager.addDestroyBlockEffect(pos, state);
 					brokenStates.remove(pos);
 				}

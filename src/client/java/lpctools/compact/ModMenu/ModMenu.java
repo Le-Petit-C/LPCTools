@@ -7,17 +7,18 @@ import lpctools.LPCTools;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
+import org.jspecify.annotations.NonNull;
 
 import static lpctools.generic.GenericConfigs.playClickSoundFromModMenu;
 import static lpctools.tweaks.TweakConfigs.modMenuPlayClickSound;
 
 public class ModMenu implements ModMenuApi {
-    @Override public ConfigScreenFactory<?> getModConfigScreenFactory() {
+    @Override public @NonNull ConfigScreenFactory<?> getModConfigScreenFactory() {
         return (screen) -> {
             GuiBase gui = LPCTools.page.get();
             gui.setParent(screen);
             if(playClickSoundFromModMenu.getAsBoolean() && !modMenuPlayClickSound.getAsBoolean())
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f, 1.0f));
             return gui;
         };
     }

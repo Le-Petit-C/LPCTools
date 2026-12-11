@@ -8,9 +8,9 @@ import lpctools.mixin.client.accessors.AbstractContainerScreenAccessor;
 import lpctools.util.DataUtils;
 import lpctools.util.ItemUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public class CopyHoveredItem {
@@ -30,12 +30,12 @@ public class CopyHoveredItem {
 			return true;
 		}
 		// hoveredSlot在渲染时更新，刚打开界面的那一瞬间可能还是空的，此时按“光标下没有物品”处理
-		Slot slot = ((AbstractContainerScreenAccessor)screen).lpctools$getHoveredSlot();
-		if(slot == null || !slot.hasItem()) {
+		SlotWidget slot = ((AbstractContainerScreenAccessor)screen).invokeGetHoveredSlot();
+		if(slot == null || !slot.slot().hasItem()) {
 			message("noItem");
 			return true;
 		}
-		ItemStack stack = slot.getItem();
+		ItemStack stack = slot.slot().getItem();
 		if(mc.level == null) return true;
 		String itemArgument = ItemUtils.toGiveArgument(stack, mc.level.registryAccess());
 		if(itemArgument == null) {

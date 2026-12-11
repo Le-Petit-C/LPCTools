@@ -22,7 +22,7 @@ public class ConstantDirection extends AbstractScript implements IDirectionSuppl
 	@Override public @NotNull ScriptNotNullSupplier<Direction>
 	compileNotNull(CompileEnvironment environment) {
 		final var cachedValue = value;
-		return map->cachedValue;
+		return _ ->cachedValue;
 	}
 	
 	@Override public @Nullable JsonElement getAsJsonElement() {return new JsonPrimitive(value.getName());}
@@ -40,9 +40,10 @@ public class ConstantDirection extends AbstractScript implements IDirectionSuppl
 	private @NotNull ButtonGeneric getSwitchButton(){
 		if(switchButton == null){
 			switchButton = new ButtonGeneric(0, 0, 100, 20, value.getName());
-			switchButton.setActionListener((button, mouseButton)->{
+			switchButton.setActionListener((_, _)->{
 				value = Direction.from3DDataValue(value.get3DDataValue() + 1);
 				switchButton.setDisplayString(value.getName());
+				return true;
 			});
 		}
 		return switchButton;

@@ -14,16 +14,15 @@ import lpctools.lpcfymasaapi.render.translucentShapes.Sphere;
 import lpctools.tools.ToolUtils;
 import lpctools.util.RenderUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTranslucentRenderContext;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.util.Optional;
-import java.util.OptionalDouble;
 
 /**
  * CPU 预变换顶点：在 CPU 上完成 ModelView 变换，
@@ -90,7 +89,7 @@ public class DebugShapes implements ToolUtils.ToolRunner, LevelRenderEvents.Befo
 			sphereIndexBuffer = QuietAutoCloseable.close(sphereIndexBuffer);
 	}
 
-	@Override public void beforeTranslucentTerrain(LevelRenderContext context) {
+	@Override public void beforeTranslucentTerrain(LevelTranslucentRenderContext context) {
 		initializeBuffers();
 
 		var camPos = context.gameRenderer().mainCamera().position();
@@ -111,9 +110,8 @@ public class DebugShapes implements ToolUtils.ToolRunner, LevelRenderEvents.Befo
 			.writeTransform(modelView, new Vector4f(1, 1, 1, 1), new Vector3f(), new Matrix4f());
 
 		try (RenderPass rp = enc.createRenderPass(
-				() -> "DebugTrianglePass", colorView,
-				Optional.empty(), depthView, OptionalDouble.empty())) {
-			rp.setPipeline(RenderSystem.getCompiledPipeline(LPCRenderPipelines.positionColorPipeline(false, false)));
+				() -> "DebugTrianglePass", RenderPassLayouts.COLOR_DEPTH, colorView, depthView)) {
+			rp.setPipeline(RenderSystem.getCompiledPipeline(LPCRenderPipelines.positionColorPipeline(false, false), rp.activeSubpass()));
 			RenderSystem.bindDefaultUniforms(rp);
 			rp.setUniform("DynamicTransforms", dyn);
 			rp.setVertexBuffer(0, triangleVertexBuffer.slice());
@@ -122,9 +120,8 @@ public class DebugShapes implements ToolUtils.ToolRunner, LevelRenderEvents.Befo
 
 		//绘制球
 		try (RenderPass rp = enc.createRenderPass(
-			() -> "DebugSpherePass", colorView,
-			Optional.empty(), depthView, OptionalDouble.empty())) {
-			rp.setPipeline(RenderSystem.getCompiledPipeline(LPCRenderPipelines.spherePipeline));
+			() -> "DebugSpherePass", RenderPassLayouts.COLOR_DEPTH, colorView, depthView)) {
+			rp.setPipeline(RenderSystem.getCompiledPipeline(LPCRenderPipelines.spherePipeline, rp.activeSubpass()));
 			RenderSystem.bindDefaultUniforms(rp);
 			rp.setUniform("DynamicTransforms", dyn);
 			rp.setVertexBuffer(0, sphereVertexBuffer.slice());

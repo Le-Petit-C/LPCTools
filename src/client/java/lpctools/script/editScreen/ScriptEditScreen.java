@@ -10,6 +10,7 @@ import fi.dy.masa.malilib.util.position.Vec2d;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import lpctools.script.*;
 import lpctools.util.GuiUtils;
+import lpctools.util.RenderUtils;
 import lpctools.util.data.Rect2d;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -256,14 +257,13 @@ public class ScriptEditScreen extends GuiConfigsBase {
 	}
 	
 	//以父screen为背景
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks) {
+	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext) {
 		hoveredRenderer.clear();
-		if(getParent() != null)
-			getParent().extractRenderState(drawContext, -1, -1, partialTicks);
-		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+		if(getParent() != null) drawContext.extractWithoutMouse(()->getParent().extractRenderState(drawContext));
+		super.extractRenderState(drawContext);
 	}
 	//渲染内容，选择重载drawTitle只是因为渲染顺序
-	@Override public void drawTitle(GuiContext context, int mouseX, int mouseY, float partialTicks) {
+	@Override public void drawTitle(GuiContext context) {
 		adjustPosition();
 		//渲染内容
 		var root = getRootDisplayWidget();
@@ -271,7 +271,7 @@ public class ScriptEditScreen extends GuiConfigsBase {
 		root.tryUpdate();
 		//位置修正
 		matrices.pushMatrix().translate((float)x, (float)y).scale((float)stretch);
-		int fixedMouseX = (int)Math.round(calcFixedX(mouseX)), fixedMouseY = (int)Math.round(calcFixedY(mouseY));
+		int fixedMouseX = (int)Math.round(calcFixedX(context.mouseX())), fixedMouseY = (int)Math.round(calcFixedY(context.mouseY()));
 		if(holdingScreenBackground != null)
 			context.fill(-reservedDistance.left.getIntegerValue(), -reservedDistance.top.getIntegerValue(),
 				root.getRight() + reservedDistance.right.getIntegerValue(), root.getSize() * 22 + reservedDistance.bottom.getIntegerValue(),
@@ -292,7 +292,9 @@ public class ScriptEditScreen extends GuiConfigsBase {
 			if(w == null) break;
 			if(line >= hideMinLineIndex && line < hideMaxLineIndex)
 				context.fill(w.getX() + 1, w.getY() + 1, w.getX() + w.getWidth() - 1, w.getY() + w.getHeight() - 1, moveHighlightColor.getIntegerValue());
-			else w.extractRenderState(context, fixedMouseX, fixedMouseY, partialTicks);
+			else try(var _ = RenderUtils.setMousePos(context, fixedMouseX, fixedMouseY)) {
+				w.extractRenderState(context);
+			}
 			++line;
 		}
 		//绘制左侧引导线
@@ -326,11 +328,13 @@ public class ScriptEditScreen extends GuiConfigsBase {
 			fixedMouseX = (int)Math.round(holdingPos.x + hoverWidget.getX());
 			fixedMouseY = (int)Math.round(holdingPos.y + hoverWidget.getY());
 			//绘制
-			double startY = mouseY - holdingPos.y;
+			double startY = context.mouseY() - holdingPos.y;
 			for(int i = 0; startY < getScreenHeight(); ++i){
 				var w = hoverWidget.getByLine(i);
 				if(w == null) break;
-				w.extractRenderState(context, fixedMouseX, fixedMouseY, partialTicks);
+				try(var _ = RenderUtils.setMousePos(context, fixedMouseX, fixedMouseY)) {
+					w.extractRenderState(context);
+				}
 				startY += 22;
 			}
 		}
@@ -364,9 +368,9 @@ public class ScriptEditScreen extends GuiConfigsBase {
 		}
 		matrices.popMatrix();
 		
-		GuiUtils.renderInfoWidgets(infoWidgets, context, mouseX, mouseY);
+		GuiUtils.renderInfoWidgets(infoWidgets, context);
 		
-		super.drawTitle(context, mouseX, mouseY, partialTicks);
+		super.drawTitle(context);
 	}
 	
 	public void setHover(WidgetBase widget, int mouseX, int mouseY, Matrix3x2f matrix){
@@ -379,12 +383,14 @@ public class ScriptEditScreen extends GuiConfigsBase {
 	
 	public void renderAndTryHover(GuiContext context, ButtonGeneric buttonGeneric, int fixedMouseX, int fixedMouseY){
 		boolean isOver = buttonGeneric.isMouseOver(fixedMouseX, fixedMouseY);
-		buttonGeneric.render(context, fixedMouseX, fixedMouseY, isOver);
+		try(var _ = RenderUtils.setMousePos(context, fixedMouseX, fixedMouseY)) {
+			buttonGeneric.render(context, isOver);
+		}
 		if(isOver) setHover(buttonGeneric, fixedMouseX, fixedMouseY, context.pose());
 	}
 	
-	@Override protected void drawHoveredWidget(GuiContext context, int mouseX, int mouseY) {
-		super.drawHoveredWidget(context, mouseX, mouseY);
+	@Override protected void drawHoveredWidget(GuiContext context) {
+		super.drawHoveredWidget(context);
 		if(!isHoverTextDisplayKeyPressed()) return;
 		hoveredRenderer.tryRender(context);
 	}
@@ -447,7 +453,9 @@ public class ScriptEditScreen extends GuiConfigsBase {
 		public void tryRender(GuiGraphicsExtractor context){
 			if(hoveredWidget != null){
 				context.pose().pushMatrix().set(renderMatrix);
-				hoveredWidget.postRenderHovered(context, storedMouseX, storedMouseY, false);
+				try(var _ = RenderUtils.setMousePos(context, storedMouseX, storedMouseY)) {
+					hoveredWidget.postRenderHovered(context, false);
+				}
 				context.pose().popMatrix();
 			}
 		}

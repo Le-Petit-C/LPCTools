@@ -26,7 +26,7 @@ public class EntityTypeConfig extends UniqueStringConfig{
 	}
 	@Override public void getButtonOptions(ButtonOptionArrayList res) {
 		super.getButtonOptions(res);
-		res.add(ButtonWeightType.HEIGHT, 1, (button, mouseButton) -> choose(this::setEntityType), ()->"R", buttonGenericAllocator);
+		res.add(ButtonWeightType.HEIGHT, 1, (_, _) -> choose(this::setEntityType), ()->"R", buttonGenericAllocator);
 	}
 	public void setEntityType(EntityType<?> entity){
 		if(!this.entity.equals(entity)){
@@ -42,7 +42,7 @@ public class EntityTypeConfig extends UniqueStringConfig{
 		HashMap<String, ChooseScreen.OptionCallback<Consumer<EntityType<?>>>> map = new LinkedHashMap<>();
 		LinkedHashMap<String, String> tree = new LinkedHashMap<>();
 		for(EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE){
-			map.put(entityType.getDescriptionId(), (button, mouseButton, userData)->userData.accept(entityType));
+			map.put(entityType.getDescriptionId(), (_, _, userData)->userData.accept(entityType));
 			tree.put(entityType.getDescriptionId(), entityType.getDescriptionId());
 		}
 		ChooseScreen.openChooseScreen(

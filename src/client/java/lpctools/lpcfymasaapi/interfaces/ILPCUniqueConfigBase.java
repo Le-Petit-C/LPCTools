@@ -11,21 +11,23 @@ import fi.dy.masa.malilib.gui.widgets.WidgetKeybindSettings;
 import fi.dy.masa.malilib.hotkeys.IHotkey;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.IButtonActionListenHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
 
 public interface ILPCUniqueConfigBase extends ILPCUniqueConfig, SimpleDirtyImpl{
-    @Override
-    default void addButtons(int x, int y, float zLevel, int labelWidth, int configWidth, ButtonConsumer consumer) {
+    @Override default void addButtons(int x, int y, int labelWidth, int configWidth, ButtonConsumer consumer) {
         ButtonGeneric resetButton;
         if(this instanceof IConfigResettable resettable){
             resetButton = consumer.createResetButton(x + configWidth + 2, y, resettable);
             consumer.addButton(resetButton, (_, _)->{
                 resettable.resetToDefault();
                 getPage().markNeedUpdate();
+                return true;
             });
         }
         else resetButton = null;
@@ -53,17 +55,18 @@ public interface ILPCUniqueConfigBase extends ILPCUniqueConfig, SimpleDirtyImpl{
         int a = 0;
         for(ButtonOption option : options){
             int currentX = (int)(weightList.getFloat(a) * weightedWidthSum / weightSum) + shiftList.getInt(a) + x;
-            IButtonActionListener listener = option.actionListener;
+            IButtonActionHandler handler = option.actionHandler;
             Supplier<@Nullable String> supplier = option.buttonId;
-            IButtonActionListener _listener = (button, mouseButton) -> {
-                if(listener != null) listener.actionPerformedWithButton(button, mouseButton);
+            IButtonActionHandler _handler = (button, mouseButton) -> {
                 String key = supplier == null ? null : supplier.get();
                 if(key != null) button.setDisplayString(Component.translatable(key).getString());
+                if(handler != null) return handler.handleAction(button, mouseButton);
+                return false;
             };
             String key = supplier == null ? null : supplier.get();
             String str = key == null ? "" : Component.translatable(key).getString();
             if(option.allocator != null)
-                option.allocator.create(lastX, y, currentX - lastX - 2, 20, str, _listener, consumer, resetButton);
+                option.allocator.create(lastX, y, currentX - lastX - 2, 20, str, _handler, consumer, resetButton);
             lastX = currentX;
             ++a;
         }
@@ -80,18 +83,21 @@ public interface ILPCUniqueConfigBase extends ILPCUniqueConfig, SimpleDirtyImpl{
     class ButtonOption{
         public ButtonWeightType type;
         public float widthWeight;
-        public @Nullable IButtonActionListener actionListener;
+        public @Nullable IButtonActionHandler actionHandler;
         public @Nullable Supplier<@Nullable String> buttonId;
         public @Nullable IButtonAllocator allocator;
-        public ButtonOption(ButtonWeightType type, float widthWeight, @Nullable IButtonActionListener actionListener, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator) {
+        public ButtonOption(ButtonWeightType type, float widthWeight, @Nullable IButtonActionHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator) {
             this.type = type;
             this.widthWeight = widthWeight;
-            this.actionListener = actionListener;
+            this.actionHandler = actionHandler;
             this.buttonId = buttonId;
             this.allocator = allocator;
         }
-        public ButtonOption(float widthWeight, @Nullable IButtonActionListener actionListener, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
-            this(widthWeight < 0 ? ButtonWeightType.HEIGHT : ButtonWeightType.WEIGHT, Math.abs(widthWeight), actionListener, buttonId, allocator);
+        public ButtonOption(float widthWeight, @Nullable IButtonActionListenHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            this(widthWeight < 0 ? ButtonWeightType.HEIGHT : ButtonWeightType.WEIGHT, Math.abs(widthWeight), actionHandler, buttonId, allocator);
+        }
+        public ButtonOption(float widthWeight, @Nullable IButtonActionHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            this(widthWeight < 0 ? ButtonWeightType.HEIGHT : ButtonWeightType.WEIGHT, Math.abs(widthWeight), actionHandler, buttonId, allocator);
         }
         @SuppressWarnings("unused")
         public ButtonOption(ButtonWeightType type, float widthWeight, @Nullable IButtonAllocator allocator){
@@ -100,24 +106,30 @@ public interface ILPCUniqueConfigBase extends ILPCUniqueConfig, SimpleDirtyImpl{
     }
     
     class ButtonOptionArrayList extends ArrayList<ButtonOption>{
-        public void add(ButtonWeightType type, float widthWeight, @Nullable IButtonActionListener actionListener, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
-            add(new ButtonOption(type, widthWeight, actionListener, buttonId, allocator));
+        public void add(ButtonWeightType type, float widthWeight, @Nullable IButtonActionListenHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            add(new ButtonOption(type, widthWeight, actionHandler, buttonId, allocator));
         }
-        public void add(float widthWeight, @Nullable IButtonActionListener actionListener, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
-            add(new ButtonOption(widthWeight, actionListener, buttonId, allocator));
+        public void add(ButtonWeightType type, float widthWeight, @Nullable IButtonActionHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            add(new ButtonOption(type, widthWeight, actionHandler, buttonId, allocator));
         }
-        public void add(float widthWeight, @Nullable Runnable actionListener, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
-            add(widthWeight, actionListener == null ? null : (_, _)->actionListener.run(), buttonId, allocator);
+        public void add(float widthWeight, @Nullable IButtonActionHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            add(new ButtonOption(widthWeight, actionHandler, buttonId, allocator));
+        }
+        public void add(float widthWeight, @Nullable IButtonActionListenHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            add(new ButtonOption(widthWeight, actionHandler, buttonId, allocator));
+        }
+        public void add(float widthWeight, @Nullable BooleanSupplier actionHandler, @Nullable Supplier<@Nullable String> buttonId, @Nullable IButtonAllocator allocator){
+            add(widthWeight, actionHandler == null ? null : (_, _)-> actionHandler.getAsBoolean(), buttonId, allocator);
         }
         public void add(float widthWeight, @Nullable IButtonAllocator allocator){
-            add(widthWeight, (IButtonActionListener) null, null, allocator);
+            add(widthWeight, (IButtonActionHandler) null, null, allocator);
         }
     }
     
     void getButtonOptions(ButtonOptionArrayList res);
     
     interface IButtonAllocator{
-        void create(int x, int y, int w, int h, String str, IButtonActionListener listener, ButtonConsumer consumer, @Nullable ButtonGeneric resetButton);
+        void create(int x, int y, int w, int h, String str, IButtonActionHandler handler, ButtonConsumer consumer, @Nullable ButtonGeneric resetButton);
     }
     //presets
     IButtonAllocator buttonGenericAllocator = (x, y, w, h, key, listener, consumer, _)->consumer.addButton(new ButtonGeneric(x, y, w, h, key), listener);
@@ -127,8 +139,11 @@ public interface ILPCUniqueConfigBase extends ILPCUniqueConfig, SimpleDirtyImpl{
     static IButtonAllocator iconButtonAllocator(MaLiLibIcons icon, LeftRight iconAlignment){
         return (x, y, w, h, key, listener, consumer, _)-> consumer.addButton(new ButtonGeneric(x, y, w, h, key, icon).setIconAlignment(iconAlignment), listener);
     }
-    static ButtonOption iconButtonPreset(MaLiLibIcons icon, @Nullable IButtonActionListener actionListener, @Nullable Supplier<@Nullable String> buttonId){
-        return new ButtonOption(ButtonWeightType.WIDTH, 16, actionListener, buttonId, iconButtonAllocator(icon, 16, LeftRight.CENTER));
+    static ButtonOption iconButtonPreset(MaLiLibIcons icon, @Nullable IButtonActionListenHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId){
+        return new ButtonOption(ButtonWeightType.WIDTH, 16, actionHandler, buttonId, iconButtonAllocator(icon, 16, LeftRight.CENTER));
+    }
+    static ButtonOption iconButtonPreset(MaLiLibIcons icon, @Nullable IButtonActionHandler actionHandler, @Nullable Supplier<@Nullable String> buttonId){
+        return new ButtonOption(ButtonWeightType.WIDTH, 16, actionHandler, buttonId, iconButtonAllocator(icon, 16, LeftRight.CENTER));
     }
     static IButtonAllocator colorEditorAllocator(IConfigColor config){
         return (x, y, _, _, _, _, consumer, _)->consumer.addWidget(new WidgetColorIndicator(x, y + 1, 19, 19, config));

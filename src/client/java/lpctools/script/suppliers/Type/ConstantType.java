@@ -29,17 +29,17 @@ public class ConstantType extends AbstractScript implements ITypeSupplier {
 	@Override public @NotNull ScriptNotNullSupplier<ScriptType>
 	compileNotNull(CompileEnvironment environment) {
 		final ScriptType cachedType = type;
-		return map->cachedType;
+		return _ ->cachedType;
 	}
 	
 	@Override public @Nullable Iterable<?> getWidgets() {
 		if(cachedWidgets == null){
 			var selectButton = new WidthAutoAdjustButtonGeneric(getDisplayWidget(), 0, 0, 20, type.name().getString(), null);
-			selectButton.setActionListener((button, mouseButton)->{
+			selectButton.setActionListener((_, _)->{
 				HashMap<String, ChooseScreen.OptionCallback<ConstantType>> options = new LinkedHashMap<>();
 				LinkedHashMap<String, String> selectTree = new LinkedHashMap<>();
 				for(var type : ScriptSupplierLake.typeIdMap.values()){
-					options.put(type.name().getString(), (b, m, constantType) -> {
+					options.put(type.name().getString(), (_, _, constantType) -> {
 						constantType.type = type;
 						selectButton.setDisplayString(type.name().getString());
 						selectButton.updateDisplayString();
@@ -49,6 +49,7 @@ public class ConstantType extends AbstractScript implements ITypeSupplier {
 				}
 				ChooseScreen.openChooseScreen(Component.translatable("lpctools.script.suppliers.scriptType.constantType.selectType.title").getString(),
 					true, options, selectTree, this);
+				return true;
 			});
 			cachedWidgets = List.of(selectButton);
 			//TODO: 切换语言后按钮更新文字

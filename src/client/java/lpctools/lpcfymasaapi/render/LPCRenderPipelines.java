@@ -1,10 +1,11 @@
 package lpctools.lpcfymasaapi.render;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.pipeline.*;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 import static fi.dy.masa.malilib.render.MaLiLibPipelines.*;
-import static net.minecraft.client.renderer.RenderPipelines.*;
+import net.minecraft.client.renderer.pipeline.RenderPipelines.*;
 
 public class LPCRenderPipelines {
 	static {
@@ -128,32 +129,15 @@ public class LPCRenderPipelines {
 
 		static {
 			setPipelines(
-				DEBUG_QUADS,
-				DEBUG_FILLED_BOX,
-				LINES,
-				LINES_TRANSLUCENT,
-				POSITION_COLOR_TRANSLUCENT_NO_DEPTH_NO_CULL,
 				POSITION_COLOR_TRANSLUCENT_NO_DEPTH,
-				POSITION_COLOR_TRANSLUCENT_LEQUAL_DEPTH_NO_CULL,
 				POSITION_COLOR_TRANSLUCENT_LEQUAL_DEPTH,
-				POSITION_COLOR_TRANSLUCENT_DEPTH_MASK,
 				POSITION_COLOR_TRANSLUCENT,
-				POSITION_COLOR_MASA_NO_DEPTH_NO_CULL,
 				POSITION_COLOR_MASA_NO_DEPTH,
-				POSITION_COLOR_MASA_LEQUAL_DEPTH_NO_CULL,
 				POSITION_COLOR_MASA_LEQUAL_DEPTH,
-				POSITION_COLOR_MASA_DEPTH_MASK,
 				POSITION_COLOR_MASA,
-				DEBUG_LINES_TRANSLUCENT_NO_DEPTH_NO_CULL,
 				DEBUG_LINES_TRANSLUCENT_NO_DEPTH,
-				DEBUG_LINES_TRANSLUCENT_NO_CULL,
 				DEBUG_LINES_TRANSLUCENT_LEQUAL_DEPTH,
-				DEBUG_LINES_TRANSLUCENT,
-				DEBUG_LINES_MASA_SIMPLE_NO_DEPTH_NO_CULL,
-				DEBUG_LINES_MASA_SIMPLE_NO_DEPTH,
-				DEBUG_LINES_MASA_SIMPLE_NO_CULL,
-				DEBUG_LINES_MASA_SIMPLE_LEQUAL_DEPTH,
-				DEBUG_LINES_MASA_SIMPLE
+				DEBUG_LINES_TRANSLUCENT
 			);
 		}
 
@@ -170,7 +154,7 @@ public class LPCRenderPipelines {
 		private static RenderPipeline buildPositionColorPipeline(boolean isLine, boolean translucentBlend, boolean depthTest, boolean depthWrite, OffsetMode offsetMode, boolean cull) {
 			return RenderPipeline.builder(
 				translucentBlend ? (isLine ? DEBUG_LINES_TRANSLUCENT_STAGE : POSITION_COLOR_TRANSLUCENT_STAGE)
-					: (isLine ? DEBUG_LINES_MASA_SIMPLE_STAGE : POSITION_COLOR_MASA_STAGE))
+					: (isLine ? DEBUG_LINES_STAGE : POSITION_COLOR_MASA_STAGE))
 				.withCull(cull)
 				.withDepthStencilState(new DepthStencilState(depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, depthWrite, offsetMode.depthBiasScaleFactor(), offsetMode.depthBiasConstant()))
 				.withLocation(getLocationId(isLine, translucentBlend, depthTest, depthWrite, offsetMode, cull))

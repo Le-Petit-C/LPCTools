@@ -154,6 +154,11 @@ public class ScriptDisplayWidget extends AbstractWidget{
 		if(script.getWidgets() instanceof Iterable<?> _widgets){
 			for(Object o : _widgets){
 				switch (o){
+					case TextFieldWrapper<?> w -> {
+						var textField = w.textField();
+						widgets.add(textField);
+						newRight += buildWidget(newRight, midY, textField);
+					}
 					case WidgetBase w -> {
 						var widget = WidgetWrapper.wrap(w, editScreen);
 						widgets.add(widget);
@@ -162,11 +167,6 @@ public class ScriptDisplayWidget extends AbstractWidget{
 					case GuiTextFieldGeneric t -> {
 						widgets.add(t);
 						newRight += buildWidget(newRight, midY, t);
-					}
-					case TextFieldWrapper<?> w -> {
-						var textField = w.textField();
-						widgets.add(textField);
-						newRight += buildWidget(newRight, midY, textField);
 					}
 					default -> throw new IllegalArgumentException("Unexpected button type: " + o);
 				}
@@ -189,18 +189,18 @@ public class ScriptDisplayWidget extends AbstractWidget{
 	}
 	
 	//渲染时并不渲染所有而是只渲染自己这一行，应当由ScriptEditScreen来决定具体渲染哪些行
-	@Override public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	@Override public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor context) {
 		updateDisplayWidgets();
 		if (nameButton != null) {
-			boolean isOver = nameButton.isMouseOver(mouseX, mouseY);
-			nameButton.render(GuiContext.fromGuiGraphics(context), mouseX, mouseY, isOver);
-			if(nameButton.hasHoverText() && nameButton.isMouseOver(mouseX, mouseY))
-				editScreen.setHover(nameButton, mouseX, mouseY, context.pose());
+			boolean isOver = nameButton.isMouseOver(context.mouseX(), context.mouseY());
+			nameButton.render(GuiContext.fromGuiGraphics(context), isOver);
+			if(nameButton.hasHoverText(context.mouseX(), context.mouseY()) && nameButton.isMouseOver(context.mouseX(), context.mouseY()))
+				editScreen.setHover(nameButton, context.mouseX(), context.mouseY(), context.pose());
 		}
 		for (var widget : widgets) {
-			widget.extractRenderState(context, mouseX, mouseY, deltaTicks);
-			if(widget.isMouseOver(mouseX, mouseY) && widget instanceof HoveredClickableWidget hoveredClickableWidget)
-				editScreen.setHover(hoveredClickableWidget, mouseX, mouseY, context.pose());
+			widget.extractRenderState(context);
+			if(widget.isMouseOver(context.mouseX(), context.mouseY()) && widget instanceof HoveredClickableWidget hoveredClickableWidget)
+				editScreen.setHover(hoveredClickableWidget, context.mouseX(), context.mouseY(), context.pose());
 		}
 	}
 	

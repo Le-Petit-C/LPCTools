@@ -41,7 +41,7 @@ public class FreeAFK {
 		Minecraft mc = Minecraft.getInstance();
 		MouseHandler mouseHandler = mc.mouseHandler;
 		if(((MouseHandlerAccessor)mouseHandler).getMouseGrabbed())
-			InputConstants.releaseMouse(mc.getWindow(), mouseHandler.xpos(), mouseHandler.ypos());
+			InputConstants.releaseMouse(mc.getWindow(), mouseHandler.xpos, mouseHandler.ypos);
 		isInFreeAFK = true;
 		if(releaseKeys.getBooleanValue()) {
 			for (int scancode : freeAFK.getKeybind().getKeys()) {
@@ -55,7 +55,7 @@ public class FreeAFK {
 					int keycode = SDLKeyboard.SDL_GetKeyFromScancode(scancode, (short)0, false);
 					mc.keyboardHandler.keyPress(
 						mc.getWindow().handle(), 0,
-						new KeyEvent(scancode, keycode, SDLKeyboard.SDL_GetModState()));
+						new KeyEvent(scancode, keycode, SDLKeyboard.SDL_GetModState(), false));
 				}
 			}
 		}
@@ -69,7 +69,7 @@ public class FreeAFK {
 		isInFreeAFK = false;
 		MouseHandler mouseHandler = mc.mouseHandler;
 		if(((MouseHandlerAccessor)mouseHandler).getMouseGrabbed()) {
-			InputConstants.grabMouse(mc.getWindow(), mouseHandler.xpos(), mouseHandler.ypos());
+			InputConstants.grabMouse(mc.getWindow(), mouseHandler.xpos, mouseHandler.ypos);
 			// warp 本身会产生一次 motion 事件，不吞掉第一帧的话视角会被这次 warp 的位移甩一下
 			// （原版 MouseHandler.grabMouse 里也是 grab 之后紧接着置这个标记）
 			mouseHandler.setIgnoreFirstMove();

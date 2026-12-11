@@ -32,15 +32,15 @@ public class WidgetConfigOptionBaseMixin implements IWidgetConfigOptionBaseEx {
         parent.addTextField(wrapper);
     }
     @Inject(method = "drawTextFields", at = @At("TAIL"))
-    void drawExtraTextFields(GuiContext ctx, int mouseX, int mouseY, CallbackInfo ci){
+    void drawExtraTextFields(GuiContext ctx, CallbackInfo ci){
         for(TextFieldWrapper<? extends GuiTextFieldGeneric> textFieldWrapper : extraTextFieldWrappers)
-            textFieldWrapper.textField().extractRenderState(ctx, mouseX, mouseY, 0f);
+            textFieldWrapper.textField().extractRenderState(ctx);
     }
     @Inject(method = "onMouseClickedImpl", at = @At("RETURN"), cancellable = true)
     void onMouseClickedImpl(MouseButtonEvent click, boolean doubleClick, CallbackInfoReturnable<Boolean> cir){
         if(cir.getReturnValue()) return;
         for(TextFieldWrapper<? extends GuiTextFieldGeneric> textFieldWrapper : extraTextFieldWrappers){
-            if(textFieldWrapper.mouseClicked(click, doubleClick)) {
+            if(textFieldWrapper.onMouseClicked(click, doubleClick)) {
                 cir.setReturnValue(true);
                 return;
             }

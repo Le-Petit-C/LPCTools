@@ -5,7 +5,7 @@ import fi.dy.masa.malilib.config.gui.ConfigOptionChangeListenerTextField;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.IKeybindConfigGui;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptionsBase;
@@ -14,7 +14,7 @@ import net.minecraft.client.gui.Font;
 
 public interface ButtonConsumer {
     @SuppressWarnings("UnusedReturnValue") <T extends WidgetBase> T addWidget(T widget);
-    @SuppressWarnings("UnusedReturnValue") <T extends ButtonBase> T addButton(T button, IButtonActionListener listener);
+    @SuppressWarnings("UnusedReturnValue") <T extends ButtonBase> T addButton(T button, IButtonActionHandler listener);
     @SuppressWarnings("unused") GuiTextFieldGeneric createTextField(int x, int y, int width, int height);
     int getMaxTextFieldTextLength();
     @Deprecated void addTextField(GuiTextFieldGeneric field, ConfigOptionChangeListenerTextField listener);

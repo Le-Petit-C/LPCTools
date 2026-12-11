@@ -49,8 +49,8 @@ public class ThirdListConfig extends LPCUniqueConfigBase implements IExpandableT
         return todo;
     }
     @Override public void getButtonOptions(ButtonOptionArrayList res) {
-        res.add(new ButtonOption(-1, (button, mouseButton) -> setExpanded(!isExpanded()), null,
-            ILPCUniqueConfigBase.iconButtonAllocator(expanded ? MaLiLibIcons.ARROW_UP : MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER)));
+        res.add(new ButtonOption(-1, (_, _) -> setExpanded(!isExpanded()),
+            null, ILPCUniqueConfigBase.iconButtonAllocator(expanded ? MaLiLibIcons.ARROW_UP : MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER)));
     }
     @Override public boolean isExpanded() {return expanded;}
     @Override public void setExpanded(boolean expanded) {

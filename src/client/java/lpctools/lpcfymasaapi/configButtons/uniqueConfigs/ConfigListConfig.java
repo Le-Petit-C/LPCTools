@@ -45,12 +45,14 @@ public class ConfigListConfig<T extends ILPCUniqueConfigBase> extends LPCUniqueC
             getPage().markNeedUpdate();
         }
     }
+
     public void setHideOperationButton(boolean b){
         if(b != hideOperationButton){
             hideOperationButton = b;
             getPage().markNeedUpdate();
         }
     }
+
     public void setCondenseOperationButton(boolean b){
         if(b != condenseOperationButton){
             condenseOperationButton = b;
@@ -190,10 +192,10 @@ public class ConfigListConfig<T extends ILPCUniqueConfigBase> extends LPCUniqueC
                 res.add(new ButtonOption(-1, this::minusListener, null, iconButtonAllocator(flipMinusButton ? MaLiLibIcons.PLUS : MaLiLibIcons.MINUS, LeftRight.CENTER)));
             }
             else{
-                res.add(new ButtonOption(-1, (b, m)->posListener(b, 0), null, parent.subConfigs.getFirst() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_UP, LeftRight.CENTER) : null));
-                res.add(new ButtonOption(-1, (b, m)->posListener(b, 1), null, parent.subConfigs.getLast() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER) : null));
-                res.add(new ButtonOption(-1, (b, m)->minusListener(b, 1), null, iconButtonAllocator(MaLiLibIcons.PLUS, LeftRight.CENTER)));
-                res.add(new ButtonOption(-1, (b, m)->minusListener(b, 0), null, iconButtonAllocator(MaLiLibIcons.MINUS, LeftRight.CENTER)));
+                res.add(new ButtonOption(-1, (b, _)->posListener(b, 0), null, parent.subConfigs.getFirst() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_UP, LeftRight.CENTER) : null));
+                res.add(new ButtonOption(-1, (b, _)->posListener(b, 1), null, parent.subConfigs.getLast() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER) : null));
+                res.add(new ButtonOption(-1, (b, _)->minusListener(b, 1), null, iconButtonAllocator(MaLiLibIcons.PLUS, LeftRight.CENTER)));
+                res.add(new ButtonOption(-1, (b, _)->minusListener(b, 0), null, iconButtonAllocator(MaLiLibIcons.MINUS, LeftRight.CENTER)));
             }
         }
         private int getPosition(){
@@ -286,7 +288,7 @@ public class ConfigListConfig<T extends ILPCUniqueConfigBase> extends LPCUniqueC
         return config.wrappedConfig;
     }
     public T allocateAndAddConfig(){return allocateAndAddConfig(subConfigs.size());}
-    public void onAddConfigClicked(int position){allocateAndAddConfig(position);}
+    public void onAddConfigClicked(int position){ allocateAndAddConfig(position); }
     private static final String titleKey = "lpcfymasaapi.configs.mutableConfig.title";
     @Override public void onValueChanged() {
         needUpdateModified = true;

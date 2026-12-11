@@ -37,7 +37,10 @@ public class SlotItemStack extends AbstractSupplierWithTypeDeterminedSubSupplier
 		super.buildWidgets(res);
 		if(cycleButton == null) {
 			cycleButton = new WidthAutoAdjustButtonGeneric(getDisplayWidget(), 0, 0, 20, getter.name.getString(), null);
-			cycleButton.setActionListener((_, mouseButton)->getter = getter.cycle(mouseButton == 0));
+			cycleButton.setActionListener((_, mouseButton)->{
+				getter = getter.cycle(mouseButton == 0);
+				return true;
+			});
 		}
 		res.add(cycleButton);
 		return res;

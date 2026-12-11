@@ -8,5 +8,5 @@ public abstract class HoveredClickableWidget extends AbstractWidget {
 	public HoveredClickableWidget(int x, int y, int width, int height, Component message) {
 		super(x, y, width, height, message);
 	}
-	public abstract void postRenderHovered(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, boolean selected);
+	public abstract void postRenderHovered(GuiGraphicsExtractor drawContext, boolean selected);
 }

@@ -15,8 +15,8 @@ import lpctools.lpcfymasaapi.configButtons.transferredConfigs.IntegerConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.util.CachedSupplier;
 import lpctools.util.RenderUtils;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTranslucentRenderContext;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.Identifier;
@@ -24,8 +24,6 @@ import org.joml.*;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.util.Optional;
-import java.util.OptionalDouble;
 
 import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
 
@@ -115,8 +113,7 @@ public class MandelbrotSetRender extends BooleanThirdListConfig implements Level
     }
 
 
-    @Override
-    public void afterTranslucentTerrain(LevelRenderContext context) {
+    @Override public void afterTranslucentTerrain(LevelTranslucentRenderContext context) {
         GameRenderer renderer = context.gameRenderer();
         RenderTarget fb = renderer.mainRenderTarget();
         GpuTextureView colorAttachmentView = RenderUtils.colorAttachmentViewOrDef(fb);
@@ -130,11 +127,9 @@ public class MandelbrotSetRender extends BooleanThirdListConfig implements Level
         RenderSystem.AutoStorageIndexBuffer shapeIndexBuffer = RenderSources.mandelbrotSetShapeIndexBuffer;
         GpuBuffer indexBuffer = shapeIndexBuffer.getBuffer(6);
         IndexType indexType = shapeIndexBuffer.type();
-        try(RenderPass renderPass = RenderSystem.getDevice()
-            .createCommandEncoder()
-            .createRenderPass(() -> "LPCTools Mandelbrot Set",
-                colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())){
-            renderPass.setPipeline(RenderSystem.getCompiledPipeline(RenderSources.mandelbrotSetPipeline));
+        try(RenderPass renderPass = RenderUtils.createRenderPassDefault(RenderSystem.getDevice().createCommandEncoder(),
+            () -> "LPCTools Mandelbrot Set", colorAttachmentView, depthAttachmentView)){
+            renderPass.setPipeline(RenderSystem.getCompiledPipeline(RenderSources.mandelbrotSetPipeline, renderPass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", dynamicTransforms);
             renderPass.setUniform("Mandelbrot", mandelbrotUniformBuffer);

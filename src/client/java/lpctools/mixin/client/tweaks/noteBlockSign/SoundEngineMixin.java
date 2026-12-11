@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(SoundEngine.class)
 public class SoundEngineMixin {
-	@WrapOperation(method = "calculatePitch", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F"))
+	@WrapOperation(method = "calculatePitch", at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F"))
 	float wrapPitchClamp(float value, float min, float max, Operation<Float> original) {
 		if(NoteBlockSignTweaks.disablePitchClamp.getBooleanValue()) return value;
 		else return original.call(value, min, max);

@@ -1,13 +1,22 @@
 package lpctools.util;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import lpctools.LPCTools;
+import lpctools.mixin.client.accessors.GuiGraphicsExtractorAccessor;
+import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Objects;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 public class RenderUtils {
 	public static GpuTextureView colorAttachmentViewOrDef(RenderTarget target) {
@@ -16,6 +25,21 @@ public class RenderUtils {
 
 	public static GpuTextureView depthAttachmentViewOrDef(RenderTarget target) {
 		return Objects.requireNonNullElse(target.hasDepth() ? target.getDepthTextureView() : null, Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView());
+	}
+
+	public static RenderPass createRenderPassDefault(CommandEncoder encoder, Supplier<String> label, @NonNull GpuTextureView color, @Nullable GpuTextureView depth) {
+		if(depth == null) return encoder.createRenderPass(label, RenderPassLayouts.COLOR_ONLY, color);
+		else return encoder.createRenderPass(label, RenderPassLayouts.COLOR_DEPTH, color, depth);
+	}
+
+	public static QuietAutoCloseable setMousePos(GuiGraphicsExtractor renderContext, int mouseX, int mouseY) {
+		GuiGraphicsExtractorAccessor accessor = (GuiGraphicsExtractorAccessor)renderContext;
+		int rawOldX = accessor.getMouseX(), rawOldY = accessor.getMouseY();
+		accessor.setMouseX(mouseX); accessor.setMouseY(mouseY);
+		return ()->{
+			accessor.setMouseX(rawOldX);
+			accessor.setMouseY(rawOldY);
+		};
 	}
 
 	/** 检查并输出所有待处理的 OpenGL 错误到 LPCTools logger */
@@ -48,5 +72,4 @@ public class RenderUtils {
 			default -> "UNKNOWN";
 		};
 	}
-
 }
