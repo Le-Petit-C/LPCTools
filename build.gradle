@@ -72,6 +72,22 @@ loom {
 	accessWidenerPath = file("src/client/resources/lpctools.accesswidener")
 }
 
+// 断言（-ea）只在 Debug 模式启用：IDE 点 Debug / gradle --debug-jvm 时 Gradle 会把任务的 debug 置为 true，
+// 普通 Run 则不传。这样 AvlTreeList、UltimateCollection 等数据结构的不变式断言只在调试时有开销。
+// 需要强制开启时加 -Plpctools.assertions。
+def forceAssertions = providers.gradleProperty('lpctools.assertions').isPresent()
+['runClient', 'runServer'].each { taskName ->
+    tasks.named(taskName) {
+        doFirst { task ->
+            // doFirst 里改 jvmArgs 仍然有效：命令行是在动作阶段才拼装的
+            if (task.debug || forceAssertions) {
+                jvmArgs '-ea'
+                logger.lifecycle("[${taskName}] assertions enabled (-ea)" + (task.debug ? " because of debug mode" : ""))
+            }
+        }
+    }
+}
+
 dependencies {
 
 	// To change the versions see the gradle.properties file
