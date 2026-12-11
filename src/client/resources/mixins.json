@@ -16,6 +16,7 @@
     "accessors.ClientChunkAccessor",
     "accessors.ClientChunkMapAccessor",
     "accessors.ClientLevelAccessor",
+    "accessors.CuboidItemModelWrapperAccessor",
     "accessors.GuiBaseAccessor",
     "accessors.SpriteContentsAccessor",
     "accessors.TextFieldWidgetAccessor",

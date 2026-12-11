@@ -3,6 +3,7 @@ package lpctools.lpcfymasaapi.screen;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fi.dy.masa.malilib.render.GuiContext;
 import lpctools.lpcfymasaapi.Registries;
+import lpctools.mixin.client.accessors.CuboidItemModelWrapperAccessor;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -12,10 +13,17 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
+import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.Items;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -107,6 +115,8 @@ final class BlockStateIcons {
 
 	private static final class IconRenderer extends PictureInPictureRenderer<IconState> {
 		private boolean rendered;
+		private boolean transformResolved;
+		private @Nullable ItemTransform transform;
 		private long lastUsedMillis;
 
 		@Override public @NonNull Class<IconState> getRenderStateClass() { return IconState.class; }
@@ -127,13 +137,39 @@ final class BlockStateIcons {
 			// 其中 Y 取负同时决定了纹理里上下方向与 blit 的 V 翻转相抵
 			float size = state.size();
 			poseStack.scale(size, -size, -size);
-			poseStack.rotate(ROTATION);
-			poseStack.scale(SCALE, SCALE, SCALE);
-			poseStack.translate(-0.5F, -0.5F, -0.5F);
+			ItemTransform transform = transform(state.state());
+			if(transform != null)
+				// 和物品栏里的图标用同一个 display.gui 变换（楼梯是 135°、普通方块是 225°）
+				transform.apply(false, poseStack.last());
+			else {
+				// 方块没有对应物品（水、火、传送门等）时退回父模型 block/block 的默认角度
+				poseStack.rotate(ROTATION);
+				poseStack.scale(SCALE, SCALE, SCALE);
+				poseStack.translate(-0.5F, -0.5F, -0.5F);
+			}
 			BlockModelRenderState renderState = new BlockModelRenderState();
 			resolver().update(renderState, state.state(), BlockDisplayContext.create());
 			renderState.submit(poseStack, nodes, LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, -1);
 			poseStack.popPose();
 		}
+
+		/** 取该方块对应物品的 display.gui 变换；没有物品或模型不是长方体包装时返回 null */
+		private @Nullable ItemTransform transform(BlockState state) {
+			if(!transformResolved) {
+				transformResolved = true;
+				transform = resolveGuiTransform(state);
+			}
+			return transform;
+		}
+	}
+
+	private static @Nullable ItemTransform resolveGuiTransform(BlockState state) {
+		Item item = state.getBlock().asItem();
+		if(item == Items.AIR) return null;
+		Identifier id = BuiltInRegistries.ITEM.getKey(item);
+		if(!(Minecraft.getInstance().getModelManager().getItemModel(id) instanceof CuboidItemModelWrapper wrapper))
+			return null;
+		return ((CuboidItemModelWrapperAccessor)wrapper).lpctools$getRenderProperties()
+			.transforms().getTransform(ItemDisplayContext.GUI);
 	}
 }
