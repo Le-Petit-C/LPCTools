@@ -1,5 +1,6 @@
 package lpctools.tools.slightXRay;
 
+import com.google.common.collect.ImmutableMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import lpctools.compact.derived.ShapeList;
 import lpctools.generic.ChunkedTaskInstance;
@@ -18,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -27,8 +27,6 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.apache.commons.lang3.mutable.MutableInt;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
-
-import java.util.HashMap;
 
 import static lpctools.tools.slightXRay.SlightXRay.displayRange;
 import static lpctools.tools.slightXRay.SlightXRay.useCullFace;
@@ -100,7 +98,7 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
         long packedBlockPos = pos.asLong();
         BlockState state = world.getBlockState(pos);
         MutableInt color;
-        color = SlightXRayData.XRayBlocks.getOrDefault(state.getBlock(), null);
+        color = SlightXRayData.XRayBlocks.getOrDefault(state, null);
         
         MutableInt res = null;
         if(color != null) {
@@ -121,7 +119,7 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
     }
     
     private void buildAsyncTask(long packedChunkPos, ChunkData chunkData, ChunkedTaskInstance.DelayedCallback callback){
-        HashMap<Block, MutableInt> recorded = SlightXRayData.getRecordedXRayBlocks();
+        ImmutableMap<BlockState, MutableInt> recorded = SlightXRayData.getRecordedXRayBlocks();
         Int2ObjectOpenHashMap<MutableInt> recordedMarkedPoses = ToolUtils.recordMap(new Int2ObjectOpenHashMap<>(), highlightInstance.getChunkMarks(packedChunkPos));
         callback.task = ()->{
             var res = testChunkData(chunkData, recorded, recordedMarkedPoses);
@@ -170,7 +168,7 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
         }
     }
     
-    private static Int2ObjectOpenHashMap<MutableInt> testChunkData(ChunkData data, HashMap<Block, MutableInt> colorMap, Int2ObjectOpenHashMap<MutableInt> recordedMarkedPoses){
+    private static Int2ObjectOpenHashMap<MutableInt> testChunkData(ChunkData data, ImmutableMap<BlockState, MutableInt> colorMap, Int2ObjectOpenHashMap<MutableInt> recordedMarkedPoses){
         var res = new Int2ObjectOpenHashMap<MutableInt>();
         int bottom = data.current.getMinY(), height = data.current.getHeight(), top = bottom + height;
         ChunkTestData displaysNear = new ChunkTestData(bottom, height);
@@ -206,7 +204,7 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
             int packedChunkLocal = Packed.packChunkLocal(pos1);
             
 			MutableInt color;
-			if(hasDisplayNear) color = colorMap.get(state.getBlock());
+			if(hasDisplayNear) color = colorMap.get(state);
             else color = recordedMarkedPoses.get(packedChunkLocal);
 			if(color != null) res.put(packedChunkLocal, color);
 		}
