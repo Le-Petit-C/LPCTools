@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -43,6 +44,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Array;
 import java.util.*;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -67,6 +69,24 @@ public class DataUtils {
         if(condition.getBoolean(value)) clientMessage(converter.apply(value), overlay);
     }
     public static String getItemId(Item item){return BuiltInRegistries.ITEM.getKey(item).toString();}
+    // 26.x 起物品组件由数据驱动：Item 构造时只登记初始化器，真正的 bindComponents 发生在
+    // 服务端资源加载（ReloadableServerResources.updateComponentsAndStaticRegistryTags）时。
+    // 所以在尚未进入世界时，item.getDefaultInstance() / new ItemStack(item) 会抛
+    // NullPointerException: Components not bound yet。这里统一退回 EMPTY 兜底。
+    public static @NotNull ItemStack defaultInstanceOrEmpty(Item item){
+        Minecraft client = Minecraft.getInstance();
+        if(client.level == null) return ItemStack.EMPTY;
+        try{
+            return item.getDefaultInstance();
+        }catch(RuntimeException e){
+            return ItemStack.EMPTY;
+        }
+    }
+    // 组件不可用时退回注册名（注册名不依赖组件，恒可用）
+    public static @NotNull String getItemDisplayName(Item item){
+        ItemStack stack = defaultInstanceOrEmpty(item);
+        return stack.isEmpty() ? getItemId(item) : item.getName(stack).getString();
+    }
     public static String getBlockId(Block block){return BuiltInRegistries.BLOCK.getKey(block).toString();}
     public static String getEntityTypeId(EntityType<?> entityType){return BuiltInRegistries.ENTITY_TYPE.getKey(entityType).toString();}
     public static @NotNull ImmutableList<String> idListFromBlockList(@Nullable Iterable<Block> list){
