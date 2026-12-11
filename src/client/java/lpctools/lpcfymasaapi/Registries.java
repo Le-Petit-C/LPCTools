@@ -107,6 +107,9 @@ public class Registries {
                 callbacks.forEach(callback->callback.updateBetweenX(minZ, maxZ));}
         });
     public static final UnregistrableRegistry<ResourceReloadCallback> CLIENT_RESOURCE_RELOAD = UnregistrableRegistry.fanOut(ResourceReloadCallback.class);
+    // 客户端收到并应用了新的标签数据（由 ClientPacketListener#handleUpdateTags 末端触发）。
+    // 单人下客户端不会自己 apply（与服务端共用注册表实例），但服务端已先行绑定，所以此时标签同样是新的
+    public static final UnregistrableRegistry<ClientTagsUpdated> CLIENT_TAGS_UPDATED = UnregistrableRegistry.fanOut(ClientTagsUpdated.class);
     public static final UnregistrableRegistry<BetweenRenderFrames> BETWEEN_RENDER_FRAMES = UnregistrableRegistry.fanOut(BetweenRenderFrames.class);
     public static final UnregistrableRegistry<ClientEntityEvents.Load> CLIENT_ENTITY_LOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Load.class, ClientEntityEvents.ENTITY_LOAD);
     public static final UnregistrableRegistry<ClientEntityEvents.Unload> CLIENT_ENTITY_UNLOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Unload.class, ClientEntityEvents.ENTITY_UNLOAD);
@@ -190,6 +193,9 @@ public class Registries {
     }
     public interface ResourceReloadCallback{
         void onResourceReload(ResourceManager manager);
+    }
+    public interface ClientTagsUpdated {
+        void onClientTagsUpdated();
     }
     public interface BetweenRenderFrames {
         void betweenFrames();
