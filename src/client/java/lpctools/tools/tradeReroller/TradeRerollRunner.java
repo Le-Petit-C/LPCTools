@@ -53,7 +53,6 @@ import static net.minecraft.world.entity.npc.villager.VillagerProfession.*;
 
 class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTick, Registries.ContainerContentInitializedCallback, Registries.MerchantOffersUpdated, QuietAutoCloseable {
 	private final BlockPos lecternPos, nextButton, anvilPos;
-	private final Vec3 playerPos;
 	private final HashMap<EnchantmentTradeOption.EnchantmentWithLevel, IntHeapPriorityQueue> neededEnchantments;
 	private final Registry<Enchantment> enchantmentRegistry;
 	private final MultiCompletableInGameFutures futureCollection = new MultiCompletableInGameFutures();
@@ -301,7 +300,6 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 		if(data == null || enchantmentRegistry == null)
 			throw new ToolUtils.RunnerCreateFailedException(Component.translatable("lpctools.configs.tools.TR.createFailedNoData"));
 		this.enchantmentRegistry = enchantmentRegistry;
-		playerPos = data.playerPos();
 		BlockPos lecturePos = null, nextButton = null, anvilPos = null;
 		for(BlockPos pos : AlgorithmUtils.playerTouchablePoses(data.player)) {
 			BlockState state = data.getBlockState(pos);
@@ -384,11 +382,7 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 		}
 		++timeOutCounter;
 		ProcessStage lastStage = stage;
-		processStageEvent((stage, data)->{
-			if(!data.playerPos().equals(playerPos))
-				disableToolExceptional(Component.translatable("lpctools.configs.tools.TR.playerMoved"));
-			stage.onEndTick(client, data);
-		});
+		processStageEvent((stage, data)->stage.onEndTick(client, data));
 		if(lastStage != stage) timeOutCounter = 0;
 		if(timeOutCounter >= timeOutTicks.getIntegerValue())
 			disableToolExceptional(Component.translatable("lpctools.configs.tools.TR.timeout"));

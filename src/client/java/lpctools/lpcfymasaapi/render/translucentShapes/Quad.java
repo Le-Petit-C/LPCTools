@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.PositionColorVertex;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 import org.joml.Vector3d;
 
 // 平行四边形，逆时针方向定为base->base+u->base+u+v->base+v

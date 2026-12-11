@@ -13,4 +13,8 @@ public interface QuietAutoCloseable extends AutoCloseable {
 		}
 		return null;
 	}
+	static <T extends QuietAutoCloseable> T closeQuiet(T v) {
+		if(v != null) v.close();
+		return null;
+	}
 }

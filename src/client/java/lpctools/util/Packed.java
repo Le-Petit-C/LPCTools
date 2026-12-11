@@ -2,7 +2,9 @@ package lpctools.util;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.ChunkPos;
+import org.joml.Vector3i;
 
 @SuppressWarnings("unused")
 public interface Packed {
@@ -11,10 +13,17 @@ public interface Packed {
 	static int getBlockCoord(int coord) { return net.minecraft.core.SectionPos.sectionToBlockCoord(coord); }
 
 	static int packChunkLocal(int x, int y, int z) { return (x & 15) | (y << 8 >>> 4) | (z << 28); }
-	static int packChunkLocal(BlockPos blockPos) { return packChunkLocal(blockPos.getX(), blockPos.getY(), blockPos.getZ()); }
+	static int packChunkLocal(Vec3i blockPos) { return packChunkLocal(blockPos.getX(), blockPos.getY(), blockPos.getZ()); }
 	static int unpackChunkLocalX(int packed) { return packed & 15; }
 	static int unpackChunkLocalY(int packed) { return packed << 4 >> 8; }
 	static int unpackChunkLocalZ(int packed) { return packed >>> 28; }
+	static Vector3i unpackChunkLocal(int packed, Vector3i res) {
+		return res.set(
+			unpackChunkLocalX(packed),
+			unpackChunkLocalY(packed),
+			unpackChunkLocalZ(packed)
+		);
+	}
 	static BlockPos unpackChunkLocal(int packed) {
 		return new BlockPos(
 			unpackChunkLocalX(packed),
@@ -55,6 +64,13 @@ public interface Packed {
 			getBlockCoord(unpackChunkPosX(packedChunkPos)) | unpackChunkLocalX(packedChunkLocalPos),
 			unpackChunkLocalY(packedChunkLocalPos),
 			getBlockCoord(unpackChunkPosZ(packedChunkPos)) | unpackChunkLocalZ(packedChunkLocalPos)
+		);
+	}
+	static BlockPos.MutableBlockPos unpackBlockPosFromChunkLocal(ChunkPos chunkPos, int packedChunkLocalPos, BlockPos.MutableBlockPos res){
+		return res.set(
+			chunkPos.getMinBlockX() + unpackChunkLocalX(packedChunkLocalPos),
+			unpackChunkLocalY(packedChunkLocalPos),
+			chunkPos.getMinBlockZ() + unpackChunkLocalZ(packedChunkLocalPos)
 		);
 	}
 	static long packBlockPosFromChunkLocal(long packedChunkPos, int packedChunkLocalPos){

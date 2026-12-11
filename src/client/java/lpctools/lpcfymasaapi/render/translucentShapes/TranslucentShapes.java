@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
+import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 import lpctools.util.javaex.QuietAutoCloseable;
 
 import java.util.ArrayList;
