@@ -134,10 +134,11 @@ public class LPCRenderPipelines {
 				POSITION_COLOR_TRANSLUCENT,
 				POSITION_COLOR_MASA_NO_DEPTH,
 				POSITION_COLOR_MASA_LEQUAL_DEPTH,
-				POSITION_COLOR_MASA,
-				DEBUG_LINES_TRANSLUCENT_NO_DEPTH,
-				DEBUG_LINES_TRANSLUCENT_LEQUAL_DEPTH,
-				DEBUG_LINES_TRANSLUCENT
+				POSITION_COLOR_MASA
+				// 不能直接复用 malilib 的 DEBUG_LINES_* 管线：它们的顶点格式是 POSITION_COLOR（16 字节），
+				// 而 Line 类形状用的是 PositionColorLineWidthVertex（20 字节）。缓存命中就不会走
+				// buildPositionColorPipeline，顶点格式也就改不掉，于是顶点数据错位并最终 BufferOverflow。
+				// 让 isLine 的组合都经由 buildPositionColorPipeline 构建（同样的 snippet，格式换成 LINE_WIDTH）。
 			);
 		}
 
