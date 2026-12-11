@@ -21,7 +21,7 @@ public class ItemButton extends ButtonBase {
 	@Override public void render(GuiContext context, int mouseX, int mouseY, boolean selected) {
 		super.render(context, mouseX, mouseY, selected);
 		hovered = isMouseOver(mouseX, mouseY);
-		if(hovered) context.fill(x, y, x + 16, y + 16, 0x3fffffff);
+		if(hovered && enabled) context.fill(x, y, x + 16, y + 16, 0x3fffffff);
 		ItemStack stack = cachedItemStack.get();
 		context.renderItem(stack, getX(), getY());
 	}
