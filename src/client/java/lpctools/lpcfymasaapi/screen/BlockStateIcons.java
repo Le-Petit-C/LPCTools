@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.screen;
 
+import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fi.dy.masa.malilib.render.GuiContext;
 import lpctools.lpcfymasaapi.Registries;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
+import net.minecraft.client.renderer.item.ModelRenderProperties;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -23,6 +25,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
+import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -115,8 +118,7 @@ final class BlockStateIcons {
 
 	private static final class IconRenderer extends PictureInPictureRenderer<IconState> {
 		private boolean rendered;
-		private boolean transformResolved;
-		private @Nullable ItemTransform transform;
+		private @Nullable ItemGuiTransform look;
 		private long lastUsedMillis;
 
 		@Override public @NonNull Class<IconState> getRenderStateClass() { return IconState.class; }
@@ -132,12 +134,15 @@ final class BlockStateIcons {
 		@Override protected void renderToTexture(IconState state, @NonNull PoseStack poseStack, @NonNull SubmitNodeCollector nodes) {
 			rendered = true;
 			if(state.state().getRenderShape() != RenderShape.MODEL) return;
+			ItemGuiTransform look = look(state.state());
+			Minecraft.getInstance().gameRenderer.lighting().setupFor(
+				look.usesBlockLight() ? Lighting.Entry.ITEMS_3D : Lighting.Entry.ITEMS_FLAT);
 			poseStack.pushPose();
 			// Y、Z 都取负：和原版物品渲染保持相同的行列式符号（不然背面剔除会剔掉外表面），
 			// 其中 Y 取负同时决定了纹理里上下方向与 blit 的 V 翻转相抵
 			float size = state.size();
 			poseStack.scale(size, -size, -size);
-			ItemTransform transform = transform(state.state());
+			ItemTransform transform = look.transform();
 			if(transform != null)
 				// 和物品栏里的图标用同一个 display.gui 变换（楼梯是 135°、普通方块是 225°）
 				transform.apply(false, poseStack.last());
@@ -153,23 +158,30 @@ final class BlockStateIcons {
 			poseStack.popPose();
 		}
 
-		/** 取该方块对应物品的 display.gui 变换；没有物品或模型不是长方体包装时返回 null */
-		private @Nullable ItemTransform transform(BlockState state) {
-			if(!transformResolved) {
-				transformResolved = true;
-				transform = resolveGuiTransform(state);
-			}
-			return transform;
+		private ItemGuiTransform look(BlockState state) {
+			if(look == null) look = resolveItemGuiTransform(state);
+			return look;
 		}
 	}
 
-	private static @Nullable ItemTransform resolveGuiTransform(BlockState state) {
+	/** 方块对应物品在 GUI 里的显示变换，以及它用方块光照还是平面光照 */
+	private record ItemGuiTransform(@Nullable ItemTransform transform, boolean usesBlockLight) {}
+
+	private static ItemGuiTransform resolveItemGuiTransform(BlockState state) {
 		Item item = state.getBlock().asItem();
-		if(item == Items.AIR) return null;
+		if(item == Items.AIR) return defaultTransform();
 		Identifier id = BuiltInRegistries.ITEM.getKey(item);
-		if(!(Minecraft.getInstance().getModelManager().getItemModel(id) instanceof CuboidItemModelWrapper wrapper))
-			return null;
-		return ((CuboidItemModelWrapperAccessor)wrapper).lpctools$getRenderProperties()
-			.transforms().getTransform(ItemDisplayContext.GUI);
+		ModelManager modelManager = Minecraft.getInstance().getModelManager();
+		if(modelManager.getItemModel(id) instanceof CuboidItemModelWrapper wrapper) {
+			ModelRenderProperties properties = ((CuboidItemModelWrapperAccessor)wrapper).lpctools$getRenderProperties();
+			// 只借用“本身就用方块模型渲染的物品”的变换：平面物品（种子、告示牌之类）的
+			// display.gui 和 gui_light 是按平面贴图调的，套到方块状态上会明显不对
+			if(properties.usesBlockLight())
+				return new ItemGuiTransform(properties.transforms().getTransform(ItemDisplayContext.GUI), true);
+		}
+		return defaultTransform();
 	}
+
+	/** 没有可用物品模型时的默认表现：父模型 block/block 的角度 + 方块光照 */
+	private static ItemGuiTransform defaultTransform() { return new ItemGuiTransform(null, true); }
 }
