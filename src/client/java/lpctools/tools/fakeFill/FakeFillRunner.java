@@ -40,7 +40,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -184,14 +183,14 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
     private static ChunkSnapshot snapshotFromPacket(
         ClientboundLevelChunkWithLightPacket packet, int sectionCount, PalettedContainerFactory factory
     ) {
-        FriendlyByteBuf buffer = packet.chunkData().getReadBuffer();
+        FriendlyByteBuf buffer = packet.getChunkData().getReadBuffer();
         LevelChunkSection[] sections = new LevelChunkSection[sectionCount];
         for(int i = 0; i < sectionCount; ++i) {
             LevelChunkSection section = new LevelChunkSection(factory);
             section.read(buffer);
             sections[i] = section;
         }
-        return new ChunkSnapshot(packet.x(), packet.z(), sections);
+        return new ChunkSnapshot(packet.getX(), packet.getZ(), sections);
     }
 
     private static ClientboundLevelChunkWithLightPacket rebuildPacket(
@@ -202,15 +201,9 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         byte[] buffer = new byte[out.writerIndex()];
         out.getBytes(0, buffer);
 
-        ClientboundLevelChunkPacketData old = original.chunkData();
-        ClientboundLevelChunkPacketData rebuilt = ClientboundLevelChunkPacketDataAccessor.lpctools$create(
-            new HashMap<>(old.getHeightmaps()),
-            buffer,
-            ((ClientboundLevelChunkPacketDataAccessor) old).lpctools$getBlockEntitiesData()
-        );
-        return new ClientboundLevelChunkWithLightPacket(
-            original.x(), original.z(), rebuilt, original.lightData()
-        );
+        ClientboundLevelChunkPacketData old = original.getChunkData();
+        ((ClientboundLevelChunkPacketDataAccessor)old).lpctools$setBuffer(buffer);
+        return original;
     }
 
     private void applyChunkData(FFChunkData data, LevelChunk chunk) {

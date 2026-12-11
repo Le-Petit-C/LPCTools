@@ -63,7 +63,7 @@ final class BlockStateIcons {
 	private static @Nullable BlockModelResolver resolver;
 
 	static {
-		Registries.CLIENT_RESOURCE_RELOAD.register(manager -> invalidated = true);
+		Registries.CLIENT_RESOURCE_RELOAD.register(_ -> invalidated = true);
 	}
 
 	/** 画在 16×16 的框里，(x, y) 是框的左上角 */
@@ -78,7 +78,7 @@ final class BlockStateIcons {
 			cache.values().forEach(QuietAutoCloseable::close);
 			cache.clear();
 		}
-		IconRenderer renderer = cache.computeIfAbsent(state, s -> new IconRenderer());
+		IconRenderer renderer = cache.computeIfAbsent(state, _ -> new IconRenderer());
 		renderer.lastUsedMillis = now;
 		sweep(now);
 		renderer.prepare(
@@ -148,7 +148,7 @@ final class BlockStateIcons {
 				transform.apply(false, poseStack.last());
 			else {
 				// 方块没有对应物品（水、火、传送门等）时退回父模型 block/block 的默认角度
-				poseStack.rotate(ROTATION);
+				poseStack.mulPose(ROTATION);
 				poseStack.scale(SCALE, SCALE, SCALE);
 				poseStack.translate(-0.5F, -0.5F, -0.5F);
 			}

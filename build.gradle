@@ -107,7 +107,7 @@ dependencies {
 	// compileOnly "maven.modrinth:iris:${project.iris_version}"
 	runtimeOnly "maven.modrinth:iris:${project.iris_version}"
 	// compileOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
-	runtimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
+	// runtimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
 	compileOnly "net.lenni0451:Reflect:${project.reflect_version}"
 	runtimeOnly "net.lenni0451:Reflect:${project.reflect_version}"
 	// compileOnly "maven.modrinth:viafabricplus:${project.viafabricplus_version}"
