@@ -1,26 +1,27 @@
 package lpctools.lpcfymasaapi.screen;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.render.GuiContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import org.apache.commons.lang3.tuple.ImmutablePair;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 /**
@@ -49,7 +50,21 @@ public class BlockStateSelectionScreen extends GuiBase {
 	private boolean needInitGui = true;
 	private @Nullable GuiTextFieldGeneric searchBar;
 	// 布局结果，供背景板使用（initGui 里算）
-	private int x0, y0, gridWidth, gridHeight;
+	private int x0, y0;
+	private @NotNull ImmutableMap<Property<?>, Object> selectedProperties = ImmutableMap.of();
+	private @NotNull ImmutableList<ImmutablePair<Property<?>, ImmutableList<BlockStateSelection.PropertiedBlockSelection>>>
+		stateSelections = ImmutableList.of();
+
+	private ImmutableMap<Property<?>, Object> modifiedPropertyMap(Block owner, BiFunction<Property<?>, @Nullable Object, @Nullable Object> modifier) {
+		var builder = ImmutableMap.<Property<?>, Object>builder();
+		// 保持 property 的原版顺序
+		for(var property : owner.getStateDefinition().getProperties()) {
+			var oldVal = selectedProperties.getOrDefault(property, null);
+			var newVal = modifier.apply(property, oldVal);
+			if(newVal != null) builder.put(property, newVal);
+		}
+		return builder.build();
+	}
 
 	/** 一个可点击的条目：画什么、点了做什么（悬停文本由 {@link BlockStateSelection#buildHoverStrings()} 给出） */
 	private record Entry(BlockStateSelection shown, Runnable chosen) {}
@@ -97,42 +112,41 @@ public class BlockStateSelectionScreen extends GuiBase {
 
 	private void refreshEntries() {
 		entries.clear();
+		stateSelections = ImmutableList.of();
 		switch(mode) {
 			case TAGS -> {
 				for(TagKey<Block> tag : tags) {
 					Identifier id = tag.location();
 					String display = "#" + id;
-					if(!matches(display, id)) continue;
-					BlockStateSelection shown = BlockStateSelection.ofTag(tag);
-					entries.add(new Entry(shown, () -> choose(shown)));
+					if (matches(display, id)) {
+						BlockStateSelection shown = BlockStateSelection.ofTag(tag);
+						entries.add(new Entry(shown, () -> choose(shown)));
+					}
 				}
 			}
 			case BLOCKS -> {
 				for(Block block : blocks) {
 					Identifier id = BuiltInRegistries.BLOCK.getKey(block);
 					String display = block.getName().getString();
-					if(!matches(display, id)) continue;
-					BlockStateSelection shown = BlockStateSelection.ofBlock(block);
-					boolean singleState = block.getStateDefinition().getPossibleStates().size() == 1;
-					entries.add(new Entry(shown, singleState ? () -> choose(shown) : () -> openStates(block)));
+					if (matches(display, id)) {
+						BlockStateSelection shown = BlockStateSelection.ofBlock(block);
+						boolean singleState = block.getStateDefinition().getPossibleStates().size() == 1;
+						entries.add(new Entry(shown, singleState ? () -> choose(shown) : () -> openStates(block)));
+					}
 				}
 			}
 			case STATES -> {
 				Block owner = stateOwner;
 				if(owner == null) return;
-				Identifier id = BuiltInRegistries.BLOCK.getKey(owner);
-				String display = owner.getName().getString();
-				var states = owner.getStateDefinition().getPossibleStates();
-				if(matches(display, id)) {
-					BlockStateSelection shown = BlockStateSelection.ofBlock(owner);
-					entries.add(new Entry(shown, () -> choose(shown)));
+				var builder = ImmutableList.<ImmutablePair<Property<?>, ImmutableList<BlockStateSelection.PropertiedBlockSelection>>>builder();
+				for(var property : owner.getStateDefinition().getProperties()) {
+					var listBuilder = ImmutableList.<BlockStateSelection.PropertiedBlockSelection>builder();
+					listBuilder.add(BlockStateSelection.ofPropertiedBlock(owner, modifiedPropertyMap(owner, (p, o) -> p == property ? null : o)));
+					for(var v : property.getPossibleValues())
+						listBuilder.add(BlockStateSelection.ofPropertiedBlock(owner, modifiedPropertyMap(owner, (p, o) -> p == property ? v : o)));
+					builder.add(ImmutablePair.of(property, listBuilder.build()));
 				}
-				for(BlockState state : states) {
-					String stateDisplay = BlockStateParser.serialize(state);
-					if(!matches(stateDisplay, id)) continue;
-					BlockStateSelection shown = BlockStateSelection.ofState(state);
-					entries.add(new Entry(shown, () -> choose(shown)));
-				}
+				stateSelections = builder.build();
 			}
 		}
 	}
@@ -154,8 +168,6 @@ public class BlockStateSelectionScreen extends GuiBase {
 	private void openStates(Block block) {
 		mode = Mode.STATES;
 		stateOwner = block;
-		searchText = "";
-		if(searchBar != null) searchBar.setValue("");
 		shift = 0;
 		refreshEntries();
 		needInitGui = true;
@@ -171,62 +183,87 @@ public class BlockStateSelectionScreen extends GuiBase {
 
 	@Override public void initGui() {
 		super.initGui();
-		// 格子步长是 w/h，但每格按钮实际只有 w-2 / h-2 宽高，
-		// 所以整块的真实跨度是 w*width-2 / h*height-2，按这个居中才不会偏半格
-		gridWidth = w * width - 2;
-		gridHeight = h * height - 2;
+		int _width = width;
+		if(mode == Mode.STATES) {
+			for(var p : stateSelections)
+				_width = Math.max(_width, p.right.size());
+		}
+		int gridWidth = w * _width - 2;
+		int gridHeight = h * height - 2;
 		y0 = (getScreenHeight() - gridHeight) / 2;
 		x0 = (getScreenWidth() - gridWidth) / 2;
 		int topY = y0 - 4 - 15;
-		if(searchBar == null) searchBar = new GuiTextFieldGeneric(0, 0, gridWidth, 15, getFont());
-		searchBar.setPosition(x0, topY);
-		addTextField(searchBar, textField -> {
-			if (textField != null)
-				searchText = textField.getValue();
-			shift = 0;
-			refreshEntries();
-			needInitGui = true;
-			return true;
-		});
+		if(mode != Mode.STATES) {
+			if(searchBar == null) searchBar = new GuiTextFieldGeneric(0, 0, gridWidth, 15, getFont());
+			searchBar.setPosition(x0, topY);
+			addTextField(searchBar, textField -> {
+				if (textField != null)
+					searchText = textField.getValue();
+				shift = 0;
+				refreshEntries();
+				needInitGui = true;
+				return true;
+			});
+		}
 
 		// 模式切换：标签 / 方块（+ 状态层里的返回）
 		int buttonX = x0;
 		int buttonY = topY - modeButtonHeight - 4;
-		if(!tags.isEmpty()) {
-			var tagButton = addButton(new ButtonGeneric(buttonX, buttonY, modeButtonWidth, modeButtonHeight, "标签"),
-				(_, _) -> setMode(Mode.TAGS));
-			if(mode == Mode.TAGS) tagButton.setEnabled(false);
-			buttonX += modeButtonWidth + 2;
-		}
+		// TODO translatable button text
 		var blockButton = addButton(new ButtonGeneric(buttonX, buttonY, modeButtonWidth, modeButtonHeight, "方块"),
 			(_, _) -> setMode(Mode.BLOCKS));
+		if(!tags.isEmpty()) {
+			var tagButton = addButton(new ButtonGeneric(buttonX += modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, "标签"),
+				(_, _) -> setMode(Mode.TAGS));
+			if(mode == Mode.TAGS) tagButton.setEnabled(false);
+		}
 		if(mode == Mode.BLOCKS || mode == Mode.STATES) blockButton.setEnabled(false);
 		if(mode == Mode.STATES) {
-			addButton(new ButtonGeneric(buttonX + modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, "返回"),
+			addButton(new ButtonGeneric(buttonX += modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, "返回"),
 				(_, _) -> setMode(Mode.BLOCKS));
+			addButton(new ButtonGeneric(buttonX + modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, "确认"),
+				(_, _) -> choose(BlockStateSelection.ofPropertiedBlock(stateOwner, selectedProperties).trimmed()));
 		}
 
 		// 条目网格
 		int y = y0;
-		break1:
-		for(int a = 0; a < height; ++a) {
-			int x = x0;
-			for(int b = 0; b < width; ++b) {
-				int index = (a + shift) * width + b;
-				if(index >= entries.size()) break break1;
-				Entry entry = entries.get(index);
-				addButton(new BlockStateSelectionButton(entry.shown(), x, y, w - 2, h - 2, entry.shown().buildHoverStrings()),
-					(_, _) -> entry.chosen().run());
-				x += w;
+		if(mode != Mode.STATES) {
+			break1:
+			for(int a = 0; a < height; ++a) {
+				int x = x0;
+				for(int b = 0; b < width; ++b) {
+					int index = (a + shift) * width + b;
+					if(index >= entries.size()) break break1;
+					Entry entry = entries.get(index);
+					addButton(new BlockStateSelectionButton(entry.shown(), x, y, w - 2, h - 2, entry.shown().buildHoverStrings()),
+						(_, _) -> entry.chosen().run());
+					x += w;
+				}
+				y += h;
 			}
-			y += h;
+		}
+		else {
+			for(int a = 0, aMax = Math.min(height, stateSelections.size() - shift); a < aMax; ++a) {
+				int x = x0;
+				for(var selection : stateSelections.get(a).right) {
+					addButton(new BlockStateSelectionButton(selection, x, y, w - 2, h - 2, selection.buildHoverStrings()), (_, _) -> {
+						selectedProperties = selection.requiredProperties();
+						refreshEntries();
+						needInitGui = true;
+					});
+					x += w;
+				}
+				y += h;
+			}
 		}
 	}
 
 	@Override public boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		int lastShift = shift;
 		shift -= (int) Math.signum(verticalAmount);
-		int maxShift = ((entries.size() + width - 1) / width) - height;
+		int maxShift;
+		if(mode != Mode.STATES) maxShift = ((entries.size() + width - 1) / width) - height;
+		else maxShift = stateSelections.size() - height;
 		if(shift > maxShift) shift = maxShift;
 		if(shift < 0) shift = 0;
 		if(shift != lastShift) needInitGui = true;
@@ -241,6 +278,23 @@ public class BlockStateSelectionScreen extends GuiBase {
 		Screen parent = getParent();
 		if(parent != null) parent.extractRenderState(drawContext, 0, 0, partialTicks);
 		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+		int y = y0;
+		for(int i = 0, iMax = Math.min(height, stateSelections.size() - shift); i < iMax; ++i) {
+			int x = x0;
+			var property = stateSelections.get(i).left;
+			Object val = selectedProperties.getOrDefault(property, null);
+			for(var selection : stateSelections.get(i).right) {
+				if(Objects.equals(selection.requiredProperties().get(property), val)) {
+					int H = h - 2, W = w - 2;
+					drawContext.fill(x, y, x + W, y + 1, 0xffffffff);
+					drawContext.fill(x, y + H - 1, x + W, y + H, 0xffffffff);
+					drawContext.fill(x, y + 1, x + 1, y + H - 1, 0xffffffff);
+					drawContext.fill(x + W - 1, y + 1, x + W, y + H - 1, 0xffffffff);
+				}
+				x += w;
+			}
+			y += h;
+		}
 	}
 
 	@Override public boolean isPauseScreen() {
