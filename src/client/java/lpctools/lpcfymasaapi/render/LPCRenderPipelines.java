@@ -38,8 +38,13 @@ public class LPCRenderPipelines {
 		return PositionColorPipelineLazyInitializer.positionColorPipeline(isLine, translucentBlend, depthTest, depthWrite, offsetMode, cull);
 	}
 
+	// cull 恒为 true。Quad 的 noCullIndices 是靠“正反两种绕序 + 面剔除”实现双面渲染的：
+	// 一个面朝相机时，它的反向绕序副本正好被剔除，所以每个面只画一遍。
+	// 如果把剔除关掉，noCullIndices 的每个面会被画两遍（半透明混合叠加、颜色更深），
+	// 而 cullIndices 变成双面可见——于是“使用面剔除”这个开关只会表现为画一遍/画两遍，
+	// 而不是有没有背面。这个参数一直是 false（26.2 时期引入），这次一并修正。
 	public static RenderPipeline positionColorPipeline(boolean isLine, boolean depthless) {
-		return PositionColorPipelineLazyInitializer.positionColorPipeline(isLine, true, !depthless, !depthless, depthless ? OffsetMode.NONE : OffsetMode.OFFSET_1, false);
+		return PositionColorPipelineLazyInitializer.positionColorPipeline(isLine, true, !depthless, !depthless, depthless ? OffsetMode.NONE : OffsetMode.OFFSET_1, true);
 	}
 
 	public enum OffsetMode {

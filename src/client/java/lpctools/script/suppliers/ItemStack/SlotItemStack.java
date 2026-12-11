@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
 import lpctools.script.editScreen.WidthAutoAdjustButtonGeneric;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import lpctools.script.utils.StackGetter;
@@ -36,7 +37,7 @@ public class SlotItemStack extends AbstractSupplierWithTypeDeterminedSubSupplier
 		super.buildWidgets(res);
 		if(cycleButton == null) {
 			cycleButton = new WidthAutoAdjustButtonGeneric(getDisplayWidget(), 0, 0, 20, getter.name.getString(), null);
-			cycleButton.setActionListener((button, mouseButton)->getter = getter.cycle(mouseButton == 0));
+			cycleButton.setActionListener((_, mouseButton)->getter = getter.cycle(mouseButton == 0));
 		}
 		res.add(cycleButton);
 		return res;
@@ -64,7 +65,7 @@ public class SlotItemStack extends AbstractSupplierWithTypeDeterminedSubSupplier
 	}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ItemStack>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledEntitySupplier = entity.get().compileCheckedNotNull(environment);
 		return map->{
 			if(compiledEntitySupplier.scriptApply(map) instanceof LivingEntity livingEntity)

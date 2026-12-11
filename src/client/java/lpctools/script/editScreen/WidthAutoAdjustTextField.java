@@ -1,5 +1,6 @@
 package lpctools.script.editScreen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import lpctools.mixin.client.accessors.TextFieldWidgetAccessor;
 import net.minecraft.client.Minecraft;
@@ -49,7 +50,7 @@ public class WidthAutoAdjustTextField extends GuiTextFieldGeneric{
 	}
 	
 	@Override public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
-		if(click.button() == 0 && isMouseOver(click.x(), click.y()))
+		if(click.button() == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(click.x(), click.y()))
 			parent.editScreen.setScriptFocused(this);
 		return super.mouseClicked(click, doubleClick);
 	}

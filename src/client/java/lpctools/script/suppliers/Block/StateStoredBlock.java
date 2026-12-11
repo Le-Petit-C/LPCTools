@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Block;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -19,7 +20,7 @@ public class StateStoredBlock extends AbstractSupplierWithTypeDeterminedSubSuppl
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<Block>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var blockSupplier = blockState.get().compileCheckedNotNull(environment);
 		return map->blockSupplier.scriptApply(map).getBlock();
 	}

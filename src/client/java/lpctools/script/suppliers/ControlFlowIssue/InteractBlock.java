@@ -2,6 +2,7 @@ package lpctools.script.suppliers.ControlFlowIssue;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.client.Minecraft;
@@ -31,7 +32,7 @@ public class InteractBlock extends AbstractSupplierWithTypeDeterminedSubSupplier
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledUseOffhandSupplier = useOffhand.get().compileCheckedNotNull(environment);
 		var compiledPosSupplier = pos.get().compileCheckedNotNull(environment);
 		var compiledDirectionSupplier = direction.get().compileCheckedNotNull(environment);

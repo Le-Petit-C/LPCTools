@@ -27,12 +27,12 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 	private final InteractionHand preferredHand;
 	private final boolean forcePreferredHand;
 	private final @Nullable BlockInteraction[] interactions = new BlockInteraction[7];
-	private final @Nullable Direction requiredInteractDirection;
+	private final @Nullable Predicate<Direction> requiredInteractDirection;
 	private final @Nullable DirectionVectorPredicator requiredPlayerDirection;
 
 	private BlockPlacing(BlockPos pos, Predicate<ItemStack> restockTest, Predicate<BlockState> blockTest,
 	                     InteractionHand preferredHand, boolean forcePreferredHand,
-	                     @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+	                     @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		super(PlacingState.WAITING);
 		this.pos = pos.immutable();
 		this.restockTest = restockTest;
@@ -46,12 +46,12 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 
 	public static BlockPlacing schedulePlace(BlockPos pos, Predicate<ItemStack> restockTest, Predicate<BlockState> blockTest,
 											 InteractionHand preferredHand, boolean forcePreferredHand,
-											 @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+											 @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return new BlockPlacing(pos, restockTest, blockTest, preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection);
 	}
 
 	public static BlockPlacing schedulePlace(BlockPos pos, Block targetBlock, InteractionHand preferredHand, boolean forcePreferredHand,
-											 @Nullable Direction requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
+											 @Nullable Predicate<Direction> requiredInteractDirection, @Nullable DirectionVectorPredicator requiredPlayerDirection) {
 		return schedulePlace(pos, stack -> stack.getItem() == targetBlock.asItem(), state -> state.is(targetBlock), preferredHand, forcePreferredHand, requiredInteractDirection, requiredPlayerDirection);
 	}
 
@@ -105,9 +105,12 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 
 	@Override public void accept(BlockInteraction blockInteraction) {
 		if (blockInteraction.getState().isResultState) {
-			int index = directionOrdinal(directionOpposite(blockInteraction.targetInteractDirection));
 			// 检查一下以防万一
-			if (interactions[index] == blockInteraction) interactions[index] = null;
+			for(int i = 0; i < interactions.length; ++i)
+				if (interactions[i] == blockInteraction) {
+					interactions[i] = null;
+					return;
+				}
 		}
 	}
 
@@ -147,10 +150,10 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 		BlockPlaceBypassMethod method = Bypassing.bypassing.getBooleanValue() ? Bypassing.blockPlaceBypass.get() : BlockPlaceBypassMethod.NONE;
 		if(!method.isValidPos(manager, pos)) return;
 		for(var direction : Direction.values()) {
-			if(requiredInteractDirection != null && direction != requiredInteractDirection) continue;
+			if(requiredInteractDirection != null && !requiredInteractDirection.test(direction)) continue;
 			var relativePos = pos.relative(direction.getOpposite());
 			if(!manager.getBlockState(relativePos).canBeReplaced())
-				interactions[direction.ordinal()] = BlockInteraction.scheduleInteract(relativePos, direction, this);
+				interactions[direction.ordinal()] = BlockInteraction.scheduleInteract(relativePos, direction::equals, this);
 		}
 		if(method != BlockPlaceBypassMethod.ATTACH || !manager.getBlockState(pos).isAir())
 			interactions[6] = BlockInteraction.scheduleInteract(pos, requiredInteractDirection, this);
@@ -192,7 +195,6 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 		}
 	}
 
-	static int directionOrdinal(@Nullable Direction direction) { return direction == null ? 6 : direction.ordinal(); }
 	static Direction directionOpposite(@Nullable Direction direction) { return direction == null ? null : direction.getOpposite(); }
 	static BlockPos directionRelative(BlockPos pos, Direction direction) { return direction == null ? pos : pos.relative(direction); }
 }

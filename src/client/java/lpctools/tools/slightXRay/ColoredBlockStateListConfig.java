@@ -7,16 +7,17 @@ import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.util.data.Color4f;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
-import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockConfig;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockStateSelectionConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.ConfigListConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.UniqueColorConfig;
 import lpctools.lpcfymasaapi.interfaces.IExpandableThirdList;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
+import lpctools.lpcfymasaapi.screen.BlockStateSelection;
 import lpctools.util.DataUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,12 +26,15 @@ import java.util.List;
 import java.util.function.ToIntFunction;
 
 import static lpctools.lpcfymasaapi.Registries.CLIENT_RESOURCE_RELOAD;
+import static lpctools.lpcfymasaapi.Registries.CLIENT_TAGS_UPDATED;
 import static lpctools.tools.slightXRay.SlightXRay.*;
 
-public class ColoredBlockListConfig extends ConfigListConfig<ColoredBlockListConfig.ColoredBlockConfig> implements AutoCloseable, Registries.ResourceReloadCallback {
-	public ColoredBlockListConfig(@NotNull ILPCConfigReadable parent, @NotNull String nameKey) {
-		super(parent, nameKey, ColoredBlockConfig::new, null);
+public class ColoredBlockStateListConfig extends ConfigListConfig<ColoredBlockStateListConfig.ColoredBlockStateConfig>
+	implements AutoCloseable, Registries.ResourceReloadCallback, Registries.ClientTagsUpdated {
+	public ColoredBlockStateListConfig(@NotNull ILPCConfigReadable parent, @NotNull String nameKey) {
+		super(parent, nameKey, ColoredBlockStateConfig::new, null);
 		CLIENT_RESOURCE_RELOAD.register(this);
+		CLIENT_TAGS_UPDATED.register(this);
 	}
 	public void updateDefaultColor(){
 		iterateConfigs().forEach(c->c.color.updateDefaultColor());
@@ -42,13 +46,16 @@ public class ColoredBlockListConfig extends ConfigListConfig<ColoredBlockListCon
 	@Override public void close() throws Exception {
 		super.close();
 		CLIENT_RESOURCE_RELOAD.unregister(this);
+		CLIENT_TAGS_UPDATED.unregister(this);
 	}
-	
-	public static class ColoredBlockConfig extends BlockConfig implements ILPCConfigReadable {
+
+	@Override public void onClientTagsUpdated() { markNeedRefreshXRayBlocks(); }
+
+	public static class ColoredBlockStateConfig extends BlockStateSelectionConfig implements ILPCConfigReadable {
 		boolean expanded = false;
 		int alignedIndent;
 		private final ColorMethodConfig color = new ColorMethodConfig();
-		public ColoredBlockConfig(@NotNull ILPCConfigReadable parent) {super(parent, "block", Blocks.AIR, null);}
+		public ColoredBlockStateConfig(@NotNull ILPCConfigReadable parent) {super(parent, "block", BlockStateSelection.ofNull(), null);}
 		@Override public @NotNull Iterable<? extends ILPCConfig> getConfigs() {return List.of(color);}
 		
 		@Override public void getButtonOptions(ButtonOptionArrayList res) {
@@ -62,6 +69,7 @@ public class ColoredBlockListConfig extends ConfigListConfig<ColoredBlockListCon
 		@Override public void setAlignedIndent(int indent) {alignedIndent = indent;}
 		@Override public int getAlignedIndent() {return alignedIndent;}
 		public Color4f getColor(){return color.getColor();}
+		public Color4f getStateColor(BlockState state){return color.getStateColor(state);}
 		
 		@Override public ArrayList<GuiConfigsBase.ConfigOptionWrapper> buildConfigWrappers(ToIntFunction<String> getStringWidth, ArrayList<GuiConfigsBase.ConfigOptionWrapper> wrapperList) {
 			if(expanded) return ILPCConfigReadable.super.buildConfigWrappers(getStringWidth, wrapperList);
@@ -100,7 +108,7 @@ public class ColoredBlockListConfig extends ConfigListConfig<ColoredBlockListCon
 			public static final Component defaultButtonText = Component.translatable("lpctools.configs.tools.SX.XRayBlocks.block.color.default");
 			public static final Component customizeButtonText = Component.translatable("lpctools.configs.tools.SX.XRayBlocks.block.color.customize");
 			public ColorMethodConfig() {
-				super(ColoredBlockConfig.this, "color", 0, null);
+				super(ColoredBlockStateConfig.this, "color", 0, null);
 				updateDefaultColor();
 			}
 			@Override public void getButtonOptions(ButtonOptionArrayList res) {
@@ -110,14 +118,17 @@ public class ColoredBlockListConfig extends ConfigListConfig<ColoredBlockListCon
 					super.getButtonOptions(res);
 				}
 			}
+			public Color4f getStateColor(BlockState state){
+				return followDefault ? Color4f.fromColor(DataUtils.swapRedBlue(SlightXRay.defaultColorMethod.get().right.getStateColor(state))) : getColor();
+			}
 			public void toggleFollowMethod(){
 				followDefault = !followDefault;
 				if(followDefault) resetToDefault();
 				onValueChanged();
 				getPage().markNeedUpdate();
 			}
-			public void updateDefaultColor(){
-				defaultColor = Color4f.fromColor(DataUtils.swapRedBlue(SlightXRay.defaultColorMethod.get().right.applyAsInt(getBlock())));
+			public void updateDefaultColor() {
+				defaultColor = Color4f.fromColor(DataUtils.swapRedBlue(SlightXRay.defaultColorMethod.get().right.getSelectionColor(getSelection())));
 				if(followDefault) setColor(defaultColor);
 			}
 			

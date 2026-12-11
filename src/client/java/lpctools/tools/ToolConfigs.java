@@ -18,6 +18,7 @@ import lpctools.tools.furnaceMaintainer.FurnaceMaintainer;
 import lpctools.tools.litematicaMaterial.LitematicaMaterial;
 import lpctools.tools.mossBorer.MossBorer;
 import lpctools.tools.slightXRay.SlightXRay;
+import lpctools.tools.fakeFill.FakeFill;
 import lpctools.tools.fillingAssistant.FillingAssistant;
 import lpctools.tools.liquidCleaner.LiquidCleaner;
 import lpctools.tools.tilingTool.TilingTool;
@@ -50,7 +51,8 @@ public class ToolConfigs {
 			LitematicaMaterial.LMConfig,
 			TradeReroller.TRConfig,
 			SignFractionHelper.SFConfig,
-			ElytraBounce.EBConfig
+			ElytraBounce.EBConfig,
+			FakeFill.FFConfig
         );
     }
 }

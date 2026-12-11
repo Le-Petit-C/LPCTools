@@ -104,6 +104,7 @@ public class Vector3dEx extends Vector3d implements Position {
 	@Contract(pure = true) public double distance(Position v) { return distance(v.x(), v.y(), v.z()); }
 	@Contract(pure = true) public double distance(Vec3i v) { return distance(v.getX(), v.getY(), v.getZ()); }
 	@Contract(pure = true) public double distanceSquared(Position v) { return distanceSquared(v.x(), v.y(), v.z()); }
+	@Contract(pure = true) public double distanceSquared(Vector3dEx v) { return distanceSquared(v.x(), v.y(), v.z()); }
 	@Contract(pure = true) public double distanceSquared(Vec3i v) { return distanceSquared(v.getX(), v.getY(), v.getZ()); }
 
 	@Contract(pure = true) public double XRotOrDefault(double def) { return MathUtils.XRotOrDefault(x, y, z, def); }

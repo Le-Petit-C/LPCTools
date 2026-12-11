@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.render;
 
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
 import java.nio.ByteBuffer;
@@ -25,6 +26,10 @@ public interface IPositionVertex extends IVertex {
 	}
 	
 	default void putBytesRelatively(ByteBuffer buffer, Vector3d cameraPos){
+		putBytesRelatively(buffer, cameraPos.x, cameraPos.y, cameraPos.z);
+	}
+
+	default void putBytesRelatively(ByteBuffer buffer, Vec3 cameraPos){
 		putBytesRelatively(buffer, cameraPos.x, cameraPos.y, cameraPos.z);
 	}
 	

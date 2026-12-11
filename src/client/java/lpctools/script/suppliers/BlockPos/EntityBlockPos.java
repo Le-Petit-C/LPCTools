@@ -2,6 +2,7 @@ package lpctools.script.suppliers.BlockPos;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.core.BlockPos;
@@ -19,7 +20,7 @@ public class EntityBlockPos extends AbstractSupplierWithTypeDeterminedSubSupplie
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<BlockPos>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledEntitySupplier = entity.get().compileCheckedNotNull(environment);
 		return map->compiledEntitySupplier.scriptApply(map).blockPosition();
 	}

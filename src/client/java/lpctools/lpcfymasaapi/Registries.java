@@ -6,10 +6,12 @@ import fi.dy.masa.malilib.event.RenderEventHandler;
 import fi.dy.masa.malilib.interfaces.IRangeChangeListener;
 import fi.dy.masa.malilib.interfaces.IRenderer;
 import fi.dy.masa.malilib.render.GuiContext;
+import lpctools.mixinInterfaces.BeforeClientboundLevelChunkWithLightPacketHandle;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -67,6 +69,8 @@ public class Registries {
     public static final UnregistrableRegistry<MerchantOffersUpdated> CLIENT_MERCHANT_OFFERS_UPDATED = UnregistrableRegistry.fanOut(MerchantOffersUpdated.class);
     public static final UnregistrableRegistry<ClientTickEvents.StartTick> START_CLIENT_TICK = UnregistrableRegistry.fanOut(ClientTickEvents.StartTick.class, ClientTickEvents.START_CLIENT_TICK);
     public static final UnregistrableRegistry<ClientTickEvents.EndTick> END_CLIENT_TICK = UnregistrableRegistry.fanOut(ClientTickEvents.EndTick.class, ClientTickEvents.END_CLIENT_TICK);
+    public static final UnregistrableRegistry<ClientReceiveMessageEvents.Game> CLIENT_GAME_MESSAGE = UnregistrableRegistry.fanOut(ClientReceiveMessageEvents.Game.class, ClientReceiveMessageEvents.GAME);
+    public static final UnregistrableRegistry<ClientReceiveMessageEvents.Chat> CLIENT_CHAT_MESSAGE = UnregistrableRegistry.fanOut(ClientReceiveMessageEvents.Chat.class, ClientReceiveMessageEvents.CHAT);
     public static final UnregistrableRegistry<ClientChunkEvents.Load> CLIENT_CHUNK_LOAD = UnregistrableRegistry.fanOut(ClientChunkEvents.Load.class, ClientChunkEvents.CHUNK_LOAD);
     public static final UnregistrableRegistry<ClientChunkEvents.Unload> CLIENT_CHUNK_UNLOAD = UnregistrableRegistry.fanOut(ClientChunkEvents.Unload.class, ClientChunkEvents.CHUNK_UNLOAD);
     public static final UnregistrableRegistry<WorldPreMainRender> PRE_MAIN = UnregistrableRegistry.fanOut(WorldPreMainRender.class);
@@ -103,9 +107,14 @@ public class Registries {
                 callbacks.forEach(callback->callback.updateBetweenX(minZ, maxZ));}
         });
     public static final UnregistrableRegistry<ResourceReloadCallback> CLIENT_RESOURCE_RELOAD = UnregistrableRegistry.fanOut(ResourceReloadCallback.class);
+    // 客户端收到并应用了新的标签数据（由 ClientPacketListener#handleUpdateTags 末端触发）。
+    // 单人下客户端不会自己 apply（与服务端共用注册表实例），但服务端已先行绑定，所以此时标签同样是新的
+    public static final UnregistrableRegistry<ClientTagsUpdated> CLIENT_TAGS_UPDATED = UnregistrableRegistry.fanOut(ClientTagsUpdated.class);
     public static final UnregistrableRegistry<BetweenRenderFrames> BETWEEN_RENDER_FRAMES = UnregistrableRegistry.fanOut(BetweenRenderFrames.class);
     public static final UnregistrableRegistry<ClientEntityEvents.Load> CLIENT_ENTITY_LOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Load.class, ClientEntityEvents.ENTITY_LOAD);
     public static final UnregistrableRegistry<ClientEntityEvents.Unload> CLIENT_ENTITY_UNLOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Unload.class, ClientEntityEvents.ENTITY_UNLOAD);
+    public static final UnregistrableRegistryBase<BeforeClientboundLevelChunkWithLightPacketHandle.Input, BeforeClientboundLevelChunkWithLightPacketHandle> BEFORE_CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT_PACKET_HANDLE
+        = new UnregistrableRegistryBase<>(BeforeClientboundLevelChunkWithLightPacketHandle::generateRunner);
 
     static{
         var toolTipComponentInsertFirstRenderer = MASA_RENDER_TOOLTIP_COMPONENT_INSERTION_FIRST.runner();
@@ -184,6 +193,9 @@ public class Registries {
     }
     public interface ResourceReloadCallback{
         void onResourceReload(ResourceManager manager);
+    }
+    public interface ClientTagsUpdated {
+        void onClientTagsUpdated();
     }
     public interface BetweenRenderFrames {
         void betweenFrames();
