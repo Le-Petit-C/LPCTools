@@ -186,6 +186,7 @@ public class BlockStateSelectionScreen extends GuiBase {
 	}
 
 	@Override public void initGui() {
+		boolean isSearchBarFocused = searchBar != null && searchBar.isFocused();
 		super.initGui();
 		int _width = width;
 		if(mode == Mode.STATES) {
@@ -200,6 +201,7 @@ public class BlockStateSelectionScreen extends GuiBase {
 		if(mode != Mode.STATES) {
 			if(searchBar == null) searchBar = new GuiTextFieldGeneric(0, 0, gridWidth, 15, getFont());
 			searchBar.setPosition(x0, topY);
+			searchBar.setFocused(isSearchBarFocused);
 			addTextField(searchBar, textField -> {
 				if (textField != null)
 					searchText = textField.getValue();
