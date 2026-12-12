@@ -15,18 +15,40 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.renderer.block.FluidRenderer;
+import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.CardinalLighting;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -35,6 +57,11 @@ import static lpctools.util.RenderUtils.*;
 
 public class BlockStateRenderer {
 	public static BlockStateRenderer instance = new BlockStateRenderer();
+
+	/** 每个图标都被当成"世界原点上的一个方块"，这个假世界里只有这一格有东西 */
+	private static final BlockPos ICON_POS = BlockPos.ZERO;
+	/** GUI 里没有 biome，水的着色用默认水色；流体的贴图是灰度的，不染就是白的 */
+	private static final int DEFAULT_WATER_COLOR = 0xFF3F76E4;
 
 	public void renderBlockState(GuiGraphicsExtractor renderContext, BlockState state, int x, int y, int w, int h) {
 		TextureUV uv = getBlockStateTextureUV(state);
@@ -144,9 +171,13 @@ public class BlockStateRenderer {
 		final int left = uv.cellX * slotPx;
 		final int top  = uv.cellY * slotPx;
 
-		// 1) 拿模型（内部已 clear()；自发光方块的 blockLightCoords 也在这里记下）
+		// 1) 方块模型（内部已 clear()；自发光方块的 blockLightCoords 也在这里记下）
 		blockModelResolver.update(renderState, state, BlockDisplayContext.create());
-		if (renderState.isEmpty()) return;      // 水/岩浆/屏障这类没有模型，需要占位图
+		// 水/岩浆这种方块模型是空的，但流体非空；水浸方块（楼梯/台阶/海带……）两者都有，必须都画
+		FluidState fluid = state.getFluidState();
+		// 注意：即使两边都空（空气、屏障、结构空位）也不能提前 return。下面那个 pass 里的 clear
+		// 是把这一格旧像素擦掉的唯一手段——LRU 回收来的格子还留着上一个方块的图，跳过 pass 就会串图。
+		// 没有东西提交时这个 pass 只是一次纯 clear，代价可以忽略。
 
 		// 2) 摆位：整张图集的 ortho，靠 pose 平移缩放进格子（跟 vanilla 一致）
 		poseStack.pushPose();
@@ -160,6 +191,7 @@ public class BlockStateRenderer {
 		RenderSystem.setProjectionMatrix(projectionMatrixBuffer.getBuffer(projection), ProjectionType.ORTHOGRAPHIC);
 		Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ITEMS_3D);
 		renderState.submit(poseStack, submitNodeStorage, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+		if(!fluid.isEmpty()) submitFluid(poseStack, state, fluid);
 
 		// 3) 一次 pass：只清这一格、只画这一格
 		RenderPass.RenderArea area = new RenderPass.RenderArea(left, texSize - (top + slotPx), slotPx, slotPx);
@@ -173,5 +205,65 @@ public class BlockStateRenderer {
 			FeatureRenderDispatcher.renderAllFeatures(pass, frame);
 		}
 		poseStack.popPose();
+	}
+
+	/**
+	 * 把流体几何塞进同一个 submit 缓冲区。走的是 vanilla 自己铺流体面的那套：
+	 * {@link FluidRenderer#tesselate} 会按"方块本体的遮挡形状"决定哪些面要画，
+	 * 所以水浸方块只会剩下该露水的那部分。
+	 */
+	private void submitFluid(PoseStack poseStack, BlockState state, FluidState fluid) {
+		FluidStateModelSet fluidModels = Minecraft.getInstance().getModelManager().getFluidStateModelSet();
+		FluidModel model = fluidModels.get(fluid);
+		RenderType renderType = model.layer() == ChunkSectionLayer.TRANSLUCENT
+			? Sheets.translucentBlockItemSheet() : Sheets.cutoutBlockItemSheet();
+		BlockAndTintGetter iconLevel = new IconLevel(state, fluid);
+		FluidRenderer fluidRenderer = new FluidRenderer(fluidModels);
+		// 注意：submitCustomGeometry 只是记下 pose 快照 + 这个 lambda，等 renderAllFeatures 时才铺顶点。
+		// 所以 lambda 里不能读任何"下一次 bake 会被改掉"的字段；state / fluid / iconLevel 都是按值捕获的。
+		submitNodeStorage.submitCustomGeometry(poseStack, renderType, (pose, buffer) ->
+			fluidRenderer.tesselate(iconLevel, ICON_POS, (_, x, y, z, quad, color, brightness, lightCoords) -> {
+				// 流体的 quad 是 FluidRenderer 自己 new 的，materialInfo 为 null，
+				// 不能走 VertexConsumer#putBakedQuad（它会读 materialInfo().lightEmission()），这里手动铺 4 个顶点。
+				int argb = ARGB.scaleRGB(color, brightness);
+				Vector3f normal = pose.transformNormal(quad.direction().getUnitVec3f(), new Vector3f());
+				for(int i = 0; i < 4; i++) {
+					Vector3fc p = quad.position(i);
+					long packedUv = quad.packedUV(i);
+					buffer.addVertex(pose, x + p.x(), y + p.y(), z + p.z())
+						.setColor(argb)
+						.setUv(UVPair.unpackU(packedUv), UVPair.unpackV(packedUv))
+						.setOverlay(OverlayTexture.NO_OVERLAY)
+						.setLight(lightCoords)
+						.setNormal(normal.x(), normal.y(), normal.z());
+				}
+			}, state, fluid));
+	}
+
+	/**
+	 * 渲染单个图标用的"假世界"：只有 {@link #ICON_POS} 那一格有方块和流体，四周全是空气。
+	 * 邻居是空气，所以孤立水源会自然形成 8/9 高的液面和四个侧面（和游戏里单个水方块一致）。
+	 */
+	private record IconLevel(BlockState state, FluidState fluid) implements BlockAndTintGetter {
+		@Override public @NonNull BlockState getBlockState(@NonNull BlockPos pos) {
+			return ICON_POS.equals(pos) ? state : Blocks.AIR.defaultBlockState();
+		}
+		@Override public @NonNull FluidState getFluidState(@NonNull BlockPos pos) {
+			return ICON_POS.equals(pos) ? fluid : Fluids.EMPTY.defaultFluidState();
+		}
+		@Override public BlockEntity getBlockEntity(@NonNull BlockPos pos) { return null; }
+		@Override public @NonNull CardinalLighting cardinalLighting() { return CardinalLighting.DEFAULT; }
+		@Override public @NonNull LevelLightEngine getLightEngine() { return LevelLightEngine.EMPTY; }
+		/**
+		 * EMPTY 的光照引擎返回 0，不覆写的话流体（以及流体面上的明暗）会全黑
+		 */
+		@Override public int getBrightness(@NonNull LightLayer layer, @NonNull BlockPos pos) { return 15; }
+		/**
+		 * 流体的 tint 走 BiomeColors.getAverageWaterColor -> 这里；返回 -1 会得到白色（= 没染色）的水
+		 */
+		@Override public int getBlockTint(@NonNull BlockPos pos, @NonNull ColorResolver resolver)
+		{ return resolver == BiomeColors.WATER_COLOR_RESOLVER ? DEFAULT_WATER_COLOR : -1; }
+		@Override public int getHeight() { return 384; }
+		@Override public int getMinY() { return -64; }
 	}
 }
