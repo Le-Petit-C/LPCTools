@@ -12,12 +12,8 @@ import lpctools.lpcfymasaapi.configButtons.transferredConfigs.IntegerConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import lpctools.util.CachedSupplier;
 import lpctools.util.inGame.HasCommandMethod;
-import lpctools.util.javaex.PriorityThreadPoolExecutor;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 import static lpctools.LPCTools.*;
 import static lpctools.generic.GenericData.*;
@@ -42,9 +38,6 @@ public class GenericConfigs {
     public static final IntegerConfig indentShift = addIntegerConfig("indentShift", 0, 0, 100);
     public static final BooleanConfig useLabelIndent = addBooleanConfig("useLabelIndent", false);
     static {useLabelIndent.setValueChangeCallback(()-> useLabelIndent.getPage().markNeedUpdate());}
-    public static final BooleanThirdListConfig useIndependentThreadPool = addBooleanThirdListConfig("threadPool", true, null);
-    public static final IntegerConfig threadCountConfig = addIntegerConfig(useIndependentThreadPool, "threadCount", Runtime.getRuntime().availableProcessors(),
-        1, Runtime.getRuntime().availableProcessors() - 1, GenericConfigs::threadCountConfigCallback);
     public static final IntegerConfig spawnLightLevelLimit = addIntegerConfig("spawnLightLevelLimit", 0, 0, 15, runSpawnConditionChanged);
     public static final BooleanConfig liquidPlacesAsCanSpawn = addBooleanConfig("liquidPlacesAsCanSpawn", false, runSpawnConditionChanged);
     public static final BlockListConfig extraSpawnBlocks = addBlockListConfig("extraSpawnBlocks", defaultExtraSpawnBlocks, runSpawnConditionChanged);
@@ -65,7 +58,6 @@ public class GenericConfigs {
             hasCommandMethod.addOption(hasCommandMethod.getFullTranslationKey() + '.' + method.name().toLowerCase(),
                 method.name().toLowerCase(), method);
     }
-    static {threadCountConfig.onValueChanged();}
     static {addConfig(OperationSpeedLimit.limitOperationSpeed);}
     static {addConfig(Bypassing.bypassing);}
     public static final FunctionalBlocks functionalBlocks = addConfigEx(l->new FunctionalBlocks(l, "functionalBlocks"));
@@ -79,16 +71,5 @@ public class GenericConfigs {
         if(hitBoxClamp(pos.x()) != pos.x() || hitBoxClamp(pos.y()) != pos.y() || hitBoxClamp(pos.z()) != pos.z())
             hitBoxRequirement.setPos(new Vec3(hitBoxClamp(pos.x()), hitBoxClamp(pos.y()), hitBoxClamp(pos.z())));
         else runSpawnConditionChanged.onValueChanged();
-    }
-    
-    private static void threadCountConfigCallback(){
-        PriorityThreadPoolExecutor newPool;
-        newPool = new PriorityThreadPoolExecutor(
-            threadCountConfig.getAsInt(), threadCountConfig.getAsInt(),
-            1, TimeUnit.SECONDS
-        );
-        ThreadPoolExecutor oldPool = threadPool;
-        threadPool = newPool;
-        if(oldPool != null) oldPool.close();
     }
 }
