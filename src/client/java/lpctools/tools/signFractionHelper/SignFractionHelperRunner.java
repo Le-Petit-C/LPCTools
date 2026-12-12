@@ -24,12 +24,12 @@ public class SignFractionHelperRunner implements Registries.ScreenChangedCallbac
 			String oldValue = accessor.lpctools$messages()[0];
 			if(!Objects.equals(oldValue, value)) {
 				accessor.lpctools$messages()[0] = value;
-				Minecraft.getInstance().gui.setScreen(null);
+				Minecraft.getInstance().setScreen(null);
 				overlayText("stamped", value);
 				return;
 			}
 		}
 		if(alwaysCloseScreen.getBooleanValue())
-			Minecraft.getInstance().gui.setScreen(null);
+			Minecraft.getInstance().setScreen(null);
 	}
 }

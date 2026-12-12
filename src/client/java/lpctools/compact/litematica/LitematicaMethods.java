@@ -33,7 +33,7 @@ public class LitematicaMethods {
     public void addRenderRangeShape(Collection<ITestableShape> list, SimpleTestableShape.TestType testType){
         LayerRange currentRange = DataManager.getRenderLayerRange();
         list.add(ITestableShape.byTester(
-            new LayerRangeTester(currentRange.getAxis(), currentRange.getMinLayerBoundary(), currentRange.getMaxLayerBoundary())
+            new LayerRangeTester(currentRange.getAxis(), currentRange.getLayerRangeMin(), currentRange.getLayerRangeMax())
             , testType));
     }
     public @Nullable Box3i getSelectionBox(){

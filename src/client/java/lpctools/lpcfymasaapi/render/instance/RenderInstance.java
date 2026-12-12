@@ -21,7 +21,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
-import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalDouble;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -72,13 +72,13 @@ public class RenderInstance implements QuietAutoCloseable {
 			if(root != null) sortedRoots.add(root);
 		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, camPos), manhattanToBox(a, camPos)));
 
-		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrixCopy();
+		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrix();
 
 		var fb = context.fb();
 		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
 		GpuTextureView depthAttachmentView = fb.useDepth ? fb.getDepthTextureView() : null;
 		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-			renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
+			renderPassLabel, colorAttachmentView, OptionalInt.empty(), depthAttachmentView, OptionalDouble.empty())) {
 			drawRoots(renderPass, camPos, modelViewMatrix);
 		}
 	}
@@ -152,7 +152,7 @@ public class RenderInstance implements QuietAutoCloseable {
 
 	private RenderInstance(RenderOption renderOption) {
 		this.renderOption = renderOption;
-		emptyBytes = new byte[renderOption.pipeline().getVertexFormatBinding(0).getVertexSize()];
+		emptyBytes = new byte[renderOption.pipeline().getVertexFormat().getVertexSize()];
 		renderOption.timing().register(this, true);
 	}
 

@@ -25,9 +25,9 @@ class OctreeLeaf extends OctreeNode {
 	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
 		IndexType indexType = this.indexType;
 		if(vertexBuffer == null || indexBuffer == null || indexType == null) return;
-		renderPass.setVertexBuffer(0, vertexBuffer.slice());
+		renderPass.setVertexBuffer(0, vertexBuffer);
 		renderPass.setIndexBuffer(indexBuffer, indexType.mcType);
-		renderPass.drawIndexed(uploadedIndexCount, 1, 0, 0, 0);
+		renderPass.drawIndexed(uploadedIndexCount, 1, 0, 0);
 	}
 
 	@Override protected boolean hasRunningTask() { return hasRunningTask; }

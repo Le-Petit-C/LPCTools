@@ -4,7 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +20,7 @@ public class EntityTypeListConfig extends ConfigListConfig<EntityTypeConfig>{
 							   @NotNull List<? extends EntityType<?>> defaultEntityTypes,
 							   @Nullable ILPCValueChangeCallback callback) {
 		super(parent, nameKey, config->new EntityTypeConfig(config, "entity",
-			defaultEntityTypes.isEmpty() ? EntityTypes.PLAYER : defaultEntityTypes.getFirst(), config::onValueChanged), callback);
+			defaultEntityTypes.isEmpty() ? EntityType.PLAYER : defaultEntityTypes.getFirst(), config::onValueChanged), callback);
 		for(var entityType : defaultEntityTypes) allocateAndAddConfig().setEntityType(entityType);
 		setCurrentAsDefault(true);
 	}

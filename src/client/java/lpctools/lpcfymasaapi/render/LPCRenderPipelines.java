@@ -173,7 +173,8 @@ public class LPCRenderPipelines {
 				// Line 类形状用的是 PositionColorLineWidthVertex（12+4+4 = 20 字节），而 vanilla 的
 				// DEBUG_LINES_* stage 是 POSITION_COLOR（16 字节），少了 LineWidth 那 4 字节。
 				// 不覆盖的话 sizePerVertex 会是 16，每个顶点多写 4 字节，顶点数据错位并最终 BufferOverflow。
-				.withVertexBinding(0, isLine ? DefaultVertexFormat.POSITION_COLOR_LINE_WIDTH : DefaultVertexFormat.POSITION_COLOR)
+				.withVertexFormat(isLine ? DefaultVertexFormat.POSITION_COLOR_LINE_WIDTH : DefaultVertexFormat.POSITION_COLOR,
+					isLine ? VertexFormat.Mode.LINES : VertexFormat.Mode.QUADS)
 				.withCull(cull)
 				.withDepthStencilState(new DepthStencilState(depthTest ? CompareOp.LESS_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, depthWrite, offsetMode.depthBiasScaleFactor(), offsetMode.depthBiasConstant()))
 				.withLocation(getLocationId(isLine, translucentBlend, depthTest, depthWrite, offsetMode, cull))

@@ -20,6 +20,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -191,7 +192,7 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 							if(valid) bookResult = trade;
 							if(displayRolls.getBooleanValue() && (valid || ! onlyDisplaySucceededRolls.getBooleanValue())) {
 								String msg = String.format("%s%s $%d", firstEntry.getKey().value().description().getString(), MathUtils.romanNumerals(firstEntry.getIntValue()), costA.count());
-								DataUtils.clientMessage(Component.literal(msg).withColor(valid ? TextColor.GREEN : TextColor.YELLOW), false);
+								DataUtils.clientMessage(Component.literal(msg).withStyle(valid ? ChatFormatting.GREEN : ChatFormatting.YELLOW), false);
 							}
 							// 仅检测第一个附魔交易
 							if(!valid) break;
@@ -345,7 +346,7 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 		Registries.CLIENT_MERCHANT_OFFERS_UPDATED.register(this, b);
 	}
 
-	private void disableToolExceptional(MutableComponent reason) { disableTool(reason.withColor(TextColor.RED)); }
+	private void disableToolExceptional(MutableComponent reason) { disableTool(reason.withStyle(ChatFormatting.RED)); }
 
 	private void disableTool(Component reason) {
 		TradeReroller.TRConfig.setBooleanValue(false);
@@ -372,7 +373,7 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 
 	@Override public void onEndTick(@NonNull Minecraft client) {
 		if(neededEnchantments.isEmpty()) {
-			disableTool(Component.translatable("lpctools.configs.tools.TR.allEnchantmentsObtained").withColor(TextColor.GREEN));
+			disableTool(Component.translatable("lpctools.configs.tools.TR.allEnchantmentsObtained").withStyle(ChatFormatting.GREEN));
 			return;
 		}
 		if(client.isPaused()) return;

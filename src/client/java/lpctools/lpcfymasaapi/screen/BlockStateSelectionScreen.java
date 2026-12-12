@@ -91,7 +91,7 @@ public class BlockStateSelectionScreen extends GuiBase {
 	}
 
 	public static BlockStateSelectionScreen ofAllBlocks(int width, int height, Consumer<BlockStateSelection> callback) {
-		return ofAllBlocks(Minecraft.getInstance().gui.screen(), width, height, callback);
+		return ofAllBlocks(Minecraft.getInstance().screen, width, height, callback);
 	}
 
 	private static List<Block> allBlocks() {

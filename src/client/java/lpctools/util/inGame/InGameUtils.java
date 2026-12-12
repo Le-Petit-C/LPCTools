@@ -29,7 +29,7 @@ public class InGameUtils {
 			Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
 	}
 	public static void swapHandsAutoStyle(LocalPlayer player, MultiPlayerGameMode gameMode) {
-		if(Minecraft.getInstance().gui.screen() != null) swapHandsMenuStyle(player, gameMode);
+		if(Minecraft.getInstance().screen != null) swapHandsMenuStyle(player, gameMode);
 		else swapHandsHotkeyStyle(player);
 	}
 	public static @Nullable InGameManager getInGameGenericData(Minecraft mc) {

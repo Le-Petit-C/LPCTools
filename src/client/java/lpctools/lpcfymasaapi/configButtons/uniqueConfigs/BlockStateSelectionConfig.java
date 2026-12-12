@@ -35,7 +35,7 @@ public class BlockStateSelectionConfig extends LPCUniqueConfigBase implements Si
 	private void chooseState(){
 		BlockStateSelectionScreen screen = BlockStateSelectionScreen.ofAllBlocks(9, 6, this::setSelection);
 		Minecraft client = Minecraft.getInstance();
-		client.gui.setScreen(null); // TODO 检查父screen在此处removed()后再渲染会不会发生异常
+		client.setScreen(null); // TODO 检查父screen在此处removed()后再渲染会不会发生异常
 		Minecraft.getInstance().setScreenAndShow(screen);
 	}
 

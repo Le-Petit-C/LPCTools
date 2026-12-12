@@ -25,7 +25,7 @@ public class CopyHoveredItem {
 	
 	private static boolean copyHoveredItemCallback(KeyAction keyAction, IKeybind iKeybind) {
 		Minecraft mc = Minecraft.getInstance();
-		if(!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+		if(!(mc.screen instanceof AbstractContainerScreen<?> screen)) {
 			message("noContainerScreen");
 			return true;
 		}

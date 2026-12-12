@@ -28,7 +28,7 @@ public class SpawnProoferRunner implements ClientTickEvents.EndTick, ToolUtils.T
             ASConfig.setBooleanValue(false);
             return;
         }
-        if (mc.gui.screen() != null) return;
+        if (mc.screen != null) return;
         Predicate<ItemStack> restockTest = item -> item.getItem() instanceof BlockItem blockItem && placeableItems.contains(blockItem);
         var limit = OperationSpeedLimit.root().limitWithRestock(restockTest, interactionHand.offhandPriority());
         if (HandRestock.search(restockTest, 0) == -1) return;
