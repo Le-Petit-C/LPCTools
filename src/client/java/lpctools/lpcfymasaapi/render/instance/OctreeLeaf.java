@@ -155,31 +155,45 @@ class OctreeLeaf extends OctreeNode {
 				indexInNewList = indexInOldList = 0;
 				newList = new IPositionVertex[Math.max(arrangedVertices.length << 1, 16)];
 				nextShapeIndex = nextShapeIndex(-1);
+				int old = -1;
+				for(var shape : arrangedShapes) {
+					if(shape == null) continue;
+					assert shape.startVertexIndex > old : shape.indexInList + "," + shape.startVertexIndex + "," + (arrangedShapes[shape.indexInList] == shape);
+					old = shape.startVertexIndex;
+				}
 			}
 			else {
+				assert firstUnusedVertexIndex < arrangedVertices.length && arrangedVertices[firstUnusedVertexIndex] == null;
 				indexInNewList = firstUnusedVertexIndex;
 				indexInOldList = firstUnusedVertexIndex + 1;
 				newList = arrangedVertices;
-				nextShapeIndex = AlgorithmUtils.binarySearch(arrangedShapes, 0, firstUnusedShapeIndex, ref -> ref.startVertexIndex >= firstUnusedVertexIndex);
+				nextShapeIndex = AlgorithmUtils.binarySearch(arrangedShapes, 0, Math.min(this.nextShapeIndex, firstUnusedShapeIndex), ref -> ref.startVertexIndex >= firstUnusedVertexIndex);
 				while (nextShapeIndex < arrangedShapes.length && (arrangedShapes[nextShapeIndex] == null || arrangedShapes[nextShapeIndex].startVertexIndex < firstUnusedVertexIndex)) ++nextShapeIndex;
+				assert nextShapeIndex == 0 || arrangedShapes[nextShapeIndex - 1] == null || arrangedShapes[nextShapeIndex - 1].startVertexIndex < firstUnusedVertexIndex;
 			}
+			boolean visited = false;
 			int nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex);
 			for(; indexInOldList < arrangedVertices.length; ++indexInOldList) {
 				var r = arrangedVertices[indexInOldList];
 				if(r != null) {
 					if(indexInOldList == nextShapeFirstVertexIndex) {
+						visited = true;
 						arrangedShapes[nextShapeIndex].startVertexIndex = indexInNewList;
 						nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex = nextShapeIndex(nextShapeIndex));
 					}
+					else assert visited;
 					arrangedVertices[indexInOldList] = null;
 					newList[indexInNewList++] = r;
 				}
 			}
+			assert indexInNewList == vertexCount : arrangedVertices.length + "," + newList.length;
 			arrangedVertices = newList;
 			minNotRebuiltVertexIndex = Math.min(minNotRebuiltVertexIndex, firstUnusedVertexIndex);
-			firstUnusedVertexIndex = nextVertexIndex = indexInNewList;
+			nextVertexIndex = indexInNewList;
+			firstUnusedVertexIndex = arrangedVertices.length;
 		}
 		++vertexCount;
+		assert arrangedVertices[nextVertexIndex] == null;
 		arrangedVertices[nextVertexIndex] = vertex;
 		return nextVertexIndex++;
 	}
@@ -190,6 +204,8 @@ class OctreeLeaf extends OctreeNode {
 		indexCount += element.baseIndices.length;
 	}
 	private void addShape(ShapeRefImpl ref) {
+		var vertices = ref.shape.vertices;
+		ref.startVertexIndex = addVertex(vertices[0]);
 		if(arrangedShapes.length == nextShapeIndex) {
 			ShapeRefImpl[] newList;
 			int indexInNewList, indexInOldList;
@@ -212,17 +228,17 @@ class OctreeLeaf extends OctreeNode {
 				}
 			}
 			arrangedShapes = newList;
-			firstUnusedShapeIndex = nextShapeIndex = indexInNewList;
+			nextShapeIndex = indexInNewList;
+			firstUnusedShapeIndex = arrangedShapes.length;
 		}
 		++shapeCount;
+		for(int i = 1; i < vertices.length; ++i) addVertex(vertices[i]);
 		// 必须在这里把 indexInList 记下来：updateAsync 正是靠 “indexInList == -1” 区分新增/删除，
 		// 漏了这一步会导致之后所有改动（尤其是 remove）都被当成新增处理。
 		ref.indexInList = nextShapeIndex;
 		ref.isRemoved = false;
+		assert arrangedShapes[nextShapeIndex] == null;
 		arrangedShapes[nextShapeIndex++] = ref;
-		var vertices = ref.shape.vertices;
-		ref.startVertexIndex = addVertex(vertices[0]);
-		for(int i = 1; i < vertices.length; ++i) addVertex(vertices[i]);
 		for(var element : ref.elements) addElement(element);
 	}
 	private void removeElement(ShapeRefImpl.ShapeElement element) {
@@ -239,7 +255,11 @@ class OctreeLeaf extends OctreeNode {
 		arrangedShapes[ref.indexInList] = null;
 		int numVertices = ref.shape.vertices.length;
 		vertexCount -= numVertices;
-		for(int i = 0; i < numVertices; ++i) arrangedVertices[ref.startVertexIndex + i] = null;
+		for(int i = 0; i < numVertices; ++i) {
+			assert arrangedVertices[ref.startVertexIndex + i] != null;
+			assert arrangedVertices[ref.startVertexIndex + i] == ref.shape.vertices[i];
+			arrangedVertices[ref.startVertexIndex + i] = null;
+		}
 		firstUnusedShapeIndex = Math.min(firstUnusedShapeIndex, ref.indexInList);
 		firstUnusedVertexIndex = Math.min(firstUnusedVertexIndex, ref.startVertexIndex);
 		for(var element : ref.elements) removeElement(element);
