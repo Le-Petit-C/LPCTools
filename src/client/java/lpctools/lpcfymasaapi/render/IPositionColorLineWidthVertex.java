@@ -43,6 +43,10 @@ public interface IPositionColorLineWidthVertex extends IPositionVertex, IColorVe
 		);
 	}
 	
+	@Override default int byteSize() {
+		return IPositionVertex.super.byteSize() + IColorVertex.super.byteSize() + ILineWidthVertex.super.byteSize();
+	}
+
 	@Override default void putBytes(ByteBuffer buffer) {
 		IPositionVertex.super.putBytes(buffer);
 		IColorVertex.super.putBytes(buffer);

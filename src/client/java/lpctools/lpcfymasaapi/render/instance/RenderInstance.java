@@ -31,6 +31,16 @@ import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
 public class RenderInstance implements QuietAutoCloseable {
 	public ShapeReference addShape(Shape<? extends IPositionVertex> shape) {
+		// 自检：顶点写入量必须和管线格式的顶点大小一致，否则每个顶点都会多写/少写字节，
+		// 表现为顶点数据错位，并在缓冲区写满时以 BufferOverflowException 崩溃（很难定位）
+		int expectedSize = sizePerVertex();
+		for(IPositionVertex vertex : shape.vertices) {
+			int actualSize = vertex.byteSize();
+			if(actualSize != expectedSize)
+				throw new IllegalStateException("vertex size mismatch: shape=" + shape.getClass().getName()
+					+ ", vertex=" + vertex.getClass().getName() + ", actual=" + actualSize + ", expected=" + expectedSize
+					+ ", pipeline=" + renderOption.pipeline().getLocation());
+		}
 		var shapeRef = new ShapeRefImpl(shape, this);
 		shapeRefChanged(shapeRef);
 		return shapeRef;
