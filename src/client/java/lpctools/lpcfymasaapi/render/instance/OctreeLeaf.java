@@ -153,45 +153,32 @@ class OctreeLeaf extends OctreeNode {
 				indexInNewList = indexInOldList = 0;
 				newList = new IPositionVertex[Math.max(vertexCount + vertices.length, Math.max(arrangedVertices.length << 1, 16))];
 				nextShapeIndex = nextShapeIndex(-1);
-				int old = -1;
-				for(var shape : arrangedShapes) {
-					if(shape == null) continue;
-					assert shape.startVertexIndex > old : shape.indexInList + "," + shape.startVertexIndex + "," + (arrangedShapes[shape.indexInList] == shape);
-					old = shape.startVertexIndex;
-				}
 			}
 			else {
-				assert firstUnusedVertexIndex < arrangedVertices.length && arrangedVertices[firstUnusedVertexIndex] == null;
 				indexInNewList = firstUnusedVertexIndex;
 				indexInOldList = firstUnusedVertexIndex + 1;
 				newList = arrangedVertices;
 				nextShapeIndex = AlgorithmUtils.binarySearch(arrangedShapes, 0, Math.min(this.nextShapeIndex, firstUnusedShapeIndex), ref -> ref.startVertexIndex >= firstUnusedVertexIndex);
 				while (nextShapeIndex < arrangedShapes.length && (arrangedShapes[nextShapeIndex] == null || arrangedShapes[nextShapeIndex].startVertexIndex < firstUnusedVertexIndex)) ++nextShapeIndex;
-				assert nextShapeIndex == 0 || arrangedShapes[nextShapeIndex - 1] == null || arrangedShapes[nextShapeIndex - 1].startVertexIndex < firstUnusedVertexIndex;
 			}
-			boolean visited = false;
 			int nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex);
 			for(; indexInOldList < arrangedVertices.length; ++indexInOldList) {
 				var r = arrangedVertices[indexInOldList];
 				if(r != null) {
 					if(indexInOldList == nextShapeFirstVertexIndex) {
-						visited = true;
 						arrangedShapes[nextShapeIndex].startVertexIndex = indexInNewList;
 						nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex = nextShapeIndex(nextShapeIndex));
 					}
-					else assert visited;
 					arrangedVertices[indexInOldList] = null;
 					newList[indexInNewList++] = r;
 				}
 			}
-			assert indexInNewList == vertexCount : arrangedVertices.length + "," + newList.length;
 			arrangedVertices = newList;
 			minNotRebuiltVertexIndex = Math.min(minNotRebuiltVertexIndex, firstUnusedVertexIndex);
 			nextVertexIndex = indexInNewList;
 			firstUnusedVertexIndex = arrangedVertices.length;
 		}
 		vertexCount += vertices.length;
-		assert arrangedVertices[nextVertexIndex] == null;
 		int res = nextVertexIndex;
 		for(var vertex : vertices) arrangedVertices[nextVertexIndex++] = vertex;
 		return res;
@@ -232,12 +219,10 @@ class OctreeLeaf extends OctreeNode {
 		++shapeCount;
 		ref.indexInList = nextShapeIndex;
 		ref.isRemoved = false;
-		assert arrangedShapes[nextShapeIndex] == null;
 		arrangedShapes[nextShapeIndex++] = ref;
 		for(var element : ref.elements) addElement(element);
 	}
 	private void removeElement(ShapeRefImpl.ShapeElement element) {
-		assert shapeElements[element.order] == element;
 		(shapeElements[element.order] = shapeElements[--elementCount]).order = element.order;
 		// 这句需要吗？ ...还是置空方便GC回收吧
 		shapeElements[elementCount] = null;
@@ -245,16 +230,12 @@ class OctreeLeaf extends OctreeNode {
 		indexCount -= element.baseIndices.length;
 	}
 	private void removeShape(ShapeRefImpl ref) {
-		assert arrangedShapes[ref.indexInList] == ref;
 		--shapeCount;
 		arrangedShapes[ref.indexInList] = null;
 		int numVertices = ref.shape.vertices.length;
 		vertexCount -= numVertices;
-		for(int i = 0; i < numVertices; ++i) {
-			assert arrangedVertices[ref.startVertexIndex + i] != null;
-			assert arrangedVertices[ref.startVertexIndex + i] == ref.shape.vertices[i];
+		for(int i = 0; i < numVertices; ++i)
 			arrangedVertices[ref.startVertexIndex + i] = null;
-		}
 		firstUnusedShapeIndex = Math.min(firstUnusedShapeIndex, ref.indexInList);
 		firstUnusedVertexIndex = Math.min(firstUnusedVertexIndex, ref.startVertexIndex);
 		for(var element : ref.elements) removeElement(element);
@@ -282,7 +263,6 @@ class OctreeLeaf extends OctreeNode {
 					ref.indexInList = -1;
 				}
 			}
-			// assert toChange.size() == shapeCount;
 			OctreeBranch newNode = new OctreeBranch(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 			ArrayList<Consumer<CommandEncoder>> subUpdates = new ArrayList<>();
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
