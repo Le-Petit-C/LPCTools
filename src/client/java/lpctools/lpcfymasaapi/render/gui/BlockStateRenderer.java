@@ -4,6 +4,7 @@ import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
@@ -15,11 +16,9 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
-import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -34,7 +33,6 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.LightLayer;
@@ -46,8 +44,6 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
@@ -198,7 +194,7 @@ public class BlockStateRenderer {
 		try (FeatureRenderDispatcher.PreparedFrame frame = Minecraft.getInstance().gameRenderer
 			.featureRenderDispatcher().prepareFrame(submitNodeStorage);
 		     RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-				 () -> "LPCTools block icon", RenderPassLayouts.COLOR_DEPTH,
+				 () -> "LPCTools block icon",
 				 textureAtlasView, Optional.of(GuiRenderer.CLEAR_COLOR),
 				 depthTextureView, OptionalDouble.of(0.0), area)) {
 			RenderSystem.bindDefaultUniforms(pass);
@@ -211,10 +207,15 @@ public class BlockStateRenderer {
 	 * 把流体几何塞进同一个 submit 缓冲区。走的是 vanilla 自己铺流体面的那套：
 	 * {@link FluidRenderer#tesselate} 会按"方块本体的遮挡形状"决定哪些面要画，
 	 * 所以水浸方块只会剩下该露水的那部分。
+	 * <p>
+	 * 26.3 的 {@link FluidRenderer.Output} 只要求提供一个按 {@link ChunkSectionLayer} 取
+	 * {@link VertexConsumer} 的工厂，顶点由 FluidRenderer 自己铺（局部 0..1 坐标、直接写进
+	 * buffer、不带 pose），所以这里套一层把 pose 乘进去的装饰器。
 	 */
 	private void submitFluid(PoseStack poseStack, BlockState state, FluidState fluid) {
 		FluidStateModelSet fluidModels = Minecraft.getInstance().getModelManager().getFluidStateModelSet();
 		FluidModel model = fluidModels.get(fluid);
+		// 一个流体只会在一个 layer 里出四边形（水 = translucent，岩浆 = solid），整块用一个 RenderType 就够
 		RenderType renderType = model.layer() == ChunkSectionLayer.TRANSLUCENT
 			? Sheets.translucentBlockItemSheet() : Sheets.cutoutBlockItemSheet();
 		BlockAndTintGetter iconLevel = new IconLevel(state, fluid);
@@ -222,22 +223,29 @@ public class BlockStateRenderer {
 		// 注意：submitCustomGeometry 只是记下 pose 快照 + 这个 lambda，等 renderAllFeatures 时才铺顶点。
 		// 所以 lambda 里不能读任何"下一次 bake 会被改掉"的字段；state / fluid / iconLevel 都是按值捕获的。
 		submitNodeStorage.submitCustomGeometry(poseStack, renderType, (pose, buffer) ->
-			fluidRenderer.tesselate(iconLevel, ICON_POS, (_, x, y, z, quad, color, brightness, lightCoords) -> {
-				// 流体的 quad 是 FluidRenderer 自己 new 的，materialInfo 为 null，
-				// 不能走 VertexConsumer#putBakedQuad（它会读 materialInfo().lightEmission()），这里手动铺 4 个顶点。
-				int argb = ARGB.scaleRGB(color, brightness);
-				Vector3f normal = pose.transformNormal(quad.direction().getUnitVec3f(), new Vector3f());
-				for(int i = 0; i < 4; i++) {
-					Vector3fc p = quad.position(i);
-					long packedUv = quad.packedUV(i);
-					buffer.addVertex(pose, x + p.x(), y + p.y(), z + p.z())
-						.setColor(argb)
-						.setUv(UVPair.unpackU(packedUv), UVPair.unpackV(packedUv))
-						.setOverlay(OverlayTexture.NO_OVERLAY)
-						.setLight(lightCoords)
-						.setNormal(normal.x(), normal.y(), normal.z());
-				}
-			}, state, fluid));
+			fluidRenderer.tesselate(iconLevel, ICON_POS, _ -> new PosedVertexConsumer(buffer, pose), state, fluid));
+	}
+
+	/**
+	 * 给 FluidRenderer 用的 {@link VertexConsumer} 装饰器。
+	 * 26.3 的 FluidRenderer 走的是
+	 * {@code addVertex(x, y, z, color, u, v, overlay, light, nx, ny, nz)} 这个默认实现，
+	 * 它内部的 {@code this.addVertex(x, y, z)} / {@code this.setXxx(...)} 都会落到这个包装上，
+	 * 因此这里只要把位置和法线乘上 pose 再转发即可。
+	 */
+	private record PosedVertexConsumer(VertexConsumer delegate, PoseStack.Pose pose) implements VertexConsumer {
+		@Override public @NonNull VertexConsumer addVertex(float x, float y, float z) {
+			delegate.addVertex(pose, x, y, z);   // 默认实现会先把 pose 乘进去再转发
+			return this;
+		}
+		@Override public @NonNull VertexConsumer setColor(int r, int g, int b, int a) { delegate.setColor(r, g, b, a); return this; }
+		@Override public @NonNull VertexConsumer setColor(int color) { delegate.setColor(color); return this; }
+		@Override public @NonNull VertexConsumer setUv(float u, float v) { delegate.setUv(u, v); return this; }
+		@Override public @NonNull VertexConsumer setUv1(int u, int v) { delegate.setUv1(u, v); return this; }
+		@Override public @NonNull VertexConsumer setUv2(int u, int v) { delegate.setUv2(u, v); return this; }
+		@Override public @NonNull VertexConsumer setUv3(float u, float v) { delegate.setUv3(u, v); return this; }
+		@Override public @NonNull VertexConsumer setNormal(float x, float y, float z) { delegate.setNormal(pose, x, y, z); return this; }
+		@Override public @NonNull VertexConsumer setLineWidth(float width) { delegate.setLineWidth(width); return this; }
 	}
 
 	/**

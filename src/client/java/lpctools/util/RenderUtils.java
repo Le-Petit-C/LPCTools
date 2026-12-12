@@ -5,14 +5,9 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import fi.dy.masa.malilib.render.GuiContext;
 import lpctools.LPCTools;
 import lpctools.lpcfymasaapi.render.gui.BlockStateRenderer;
-import lpctools.mixin.client.accessors.GuiGraphicsExtractorAccessor;
-import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Objects;
