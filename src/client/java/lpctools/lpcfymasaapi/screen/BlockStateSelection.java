@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import fi.dy.masa.malilib.render.GuiContext;
+import lpctools.mixin.client.accessors.StateHolderAccessor;
 import lpctools.util.RenderUtils;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.Holder;
@@ -195,106 +196,121 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 	/**
 	 * 某个方块的满足给定条件的状态
 	 */
-		record PropertiedBlockSelection(Block block, ImmutableMap<Property<?>, Object> requiredProperties, BlockState symbol) implements BlockStateSelection {
-			public PropertiedBlockSelection(Block block, ImmutableMap<Property<?>, Object> requiredProperties) {
-				this(block, requiredProperties, getSymbol(block, requiredProperties));
-			}
+	record PropertiedBlockSelection(Block block, ImmutableMap<Property<?>, Object> requiredProperties, BlockState symbol) implements BlockStateSelection {
+		public PropertiedBlockSelection(Block block, ImmutableMap<Property<?>, Object> requiredProperties) {
+			this(block, requiredProperties, getSymbol(block, requiredProperties));
+		}
 
-			@Override public boolean test(BlockState s) {
-				if (s.getBlock() != block) return false;
-				for (var entry : requiredProperties.entrySet()) {
-					if (!Objects.equals(entry.getValue(), s.getValue(entry.getKey())))
-						return false;
+		@Override public boolean test(BlockState s) {
+			if (s.getBlock() != block) return false;
+			for (var entry : requiredProperties.entrySet()) {
+				if (!Objects.equals(entry.getValue(), s.getValue(entry.getKey())))
+					return false;
+			}
+			return true;
+		}
+
+		@Override public void forAllStates(Consumer<BlockState> consumer) {
+			forAllStatesRecurse(symbol, 0, consumer);
+		}
+
+		@Override public Component name() {
+			return block.getName();
+		}
+
+		@Override public String serializeToString() {
+			// 和悬停文本同源：splitId 的片段直接拼起来（忽略每行的缩进）
+			StringBuilder result = new StringBuilder();
+			splitId((_, suffix) -> result.append(suffix));
+			return result.toString();
+		}
+
+		@Override public void render(GuiContext context, int x, int y) { RenderUtils.renderBlockState(context, symbol, x, y); }
+
+		@Override public List<String> buildHoverStrings() {
+			ArrayList<String> res = new ArrayList<>();
+			res.add(name().getString());
+			splitId((prefix, suffix) -> res.add(prefix + suffix));
+			return res;
+		}
+
+		@Override public boolean equals(Object o) {
+			return o instanceof PropertiedBlockSelection other
+				&& block == other.block
+				&& requiredProperties.equals(other.requiredProperties);
+		}
+
+		public BlockStateSelection trimmed() {
+			if(requiredProperties.isEmpty()) return BlockStateSelection.ofBlock(block);
+			BlockState possible = null;
+			for (var state : block.getStateDefinition().getPossibleStates()) {
+				if (test(state)) {
+					if (possible != null) return this;
+					else possible = state;
 				}
-				return true;
 			}
+			if (possible == null) return BlockStateSelection.ofNull();
+			else return BlockStateSelection.ofState(possible);
+		}
 
-			@Override public void forAllStates(Consumer<BlockState> consumer) {
-				for (BlockState state : block.getStateDefinition().getPossibleStates())
-					if (test(state)) consumer.accept(state);
-			}
-
-			@Override public Component name() {
-				return block.getName();
-			}
-
-			@Override public String serializeToString() {
-				// 和悬停文本同源：splitId 的片段直接拼起来（忽略每行的缩进）
-				StringBuilder result = new StringBuilder();
-				splitId((_, suffix) -> result.append(suffix));
-				return result.toString();
-			}
-
-			@Override public void render(GuiContext context, int x, int y) { RenderUtils.renderBlockState(context, symbol, x, y); }
-
-			@Override public List<String> buildHoverStrings() {
-				ArrayList<String> res = new ArrayList<>();
-				res.add(name().getString());
-				splitId((prefix, suffix) -> res.add(prefix + suffix));
-				return res;
-			}
-
-			@Override public boolean equals(Object o) {
-				return o instanceof PropertiedBlockSelection other
-					&& block == other.block
-					&& requiredProperties.equals(other.requiredProperties);
-			}
-
-			public BlockStateSelection trimmed() {
-				BlockState possible = null;
-				for (var state : block.getStateDefinition().getPossibleStates()) {
-					if (test(state)) {
-						if (possible != null) return this;
-						else possible = state;
-					}
+		private void forAllStatesRecurse(BlockState state, int depth, Consumer<BlockState> consumer) {
+			// noinspection unchecked
+			StateHolderAccessor<Block, BlockState> accessor = (StateHolderAccessor<Block, BlockState>) state;
+			Property<?>[] properties = accessor.getPropertyKeys();
+			if(depth == properties.length) consumer.accept(state);
+			else {
+				Property<?> property = properties[depth];
+				if(requiredProperties.containsKey(property)) forAllStatesRecurse(state, depth + 1, consumer);
+				else {
+					for(int i = 0, iMax = property.getPossibleValues().size(); i < iMax; ++i)
+						forAllStatesRecurse(accessor.lpcTools$setValueInternalEx(depth, i), depth + 1, consumer);
 				}
-				if (possible == null) return BlockStateSelection.ofNull();
-				else return BlockStateSelection.ofState(possible);
-			}
-
-			/**
-			 * 依次交给 consumer：方块 id（或 id[）、每条“property=value”（带缩进前缀和逗号）、]
-			 * <p>consumer 第一个参数是前导空格，只有“property=value”项目才有</p>
-			 */
-			private void splitId(BiConsumer<String, String> consumer) {
-				String blockId = BuiltInRegistries.BLOCK.getKey(block).toString();
-				if(requiredProperties.isEmpty()) {
-					consumer.accept("", blockId);
-					return;
-				}
-				consumer.accept("", blockId + "[");
-				for (var iterator = requiredProperties.entrySet().iterator(); iterator.hasNext(); ) {
-					var entry = iterator.next();
-					consumer.accept("    ", entry.getKey().getName() + "=" + valueName(entry.getKey(), entry.getValue())
-						+ (iterator.hasNext() ? ",": ""));
-				}
-				consumer.accept("", "]");
-			}
-
-			/**
-			 * 属性值的规范名：不能用 toString()，枚举的 toString 可能和属性名不一致
-			 */
-			@SuppressWarnings({"unchecked", "rawtypes"})
-			private static String valueName(Property property, Object value) {
-				return property.getName((Comparable) value);
-			}
-
-			private static BlockState getSymbol(Block block, ImmutableMap<Property<?>, Object> requiredProperties) {
-				BlockState symbol = block.defaultBlockState();
-				class Helper {
-					static <T extends Comparable<T>> BlockState setProperty(BlockState state, Map.Entry<Property<T>, T> entry) {
-						return state.setValue(entry.getKey(), entry.getValue());
-					}
-				}
-				for (var p : requiredProperties.entrySet()) {
-					if (!symbol.hasProperty(p.getKey()))
-						return Blocks.AIR.defaultBlockState();
-					//noinspection unchecked, rawtypes
-					symbol = Helper.setProperty(symbol, (Map.Entry) p);
-				}
-				return symbol;
 			}
 		}
+
+		/**
+		 * 依次交给 consumer：方块 id（或 id[）、每条“property=value”（带缩进前缀和逗号）、]
+		 * <p>consumer 第一个参数是前导空格，只有“property=value”项目才有</p>
+		 */
+		private void splitId(BiConsumer<String, String> consumer) {
+			String blockId = BuiltInRegistries.BLOCK.getKey(block).toString();
+			if(requiredProperties.isEmpty()) {
+				consumer.accept("", blockId);
+				return;
+			}
+			consumer.accept("", blockId + "[");
+			for (var iterator = requiredProperties.entrySet().iterator(); iterator.hasNext(); ) {
+				var entry = iterator.next();
+				consumer.accept("    ", entry.getKey().getName() + "=" + valueName(entry.getKey(), entry.getValue())
+					+ (iterator.hasNext() ? ",": ""));
+			}
+			consumer.accept("", "]");
+		}
+
+		/**
+		 * 属性值的规范名：不能用 toString()，枚举的 toString 可能和属性名不一致
+		 */
+		@SuppressWarnings({"unchecked", "rawtypes"})
+		private static String valueName(Property property, Object value) {
+			return property.getName((Comparable) value);
+		}
+
+		private static BlockState getSymbol(Block block, ImmutableMap<Property<?>, Object> requiredProperties) {
+			BlockState symbol = block.defaultBlockState();
+			class Helper {
+				static <T extends Comparable<T>> BlockState setProperty(BlockState state, Map.Entry<Property<T>, T> entry) {
+					return state.setValue(entry.getKey(), entry.getValue());
+				}
+			}
+			for (var p : requiredProperties.entrySet()) {
+				if (!symbol.hasProperty(p.getKey()))
+					return Blocks.AIR.defaultBlockState();
+				//noinspection unchecked, rawtypes
+				symbol = Helper.setProperty(symbol, (Map.Entry) p);
+			}
+			return symbol;
+		}
+	}
 
 	/** 空选择：什么都不匹配、也不画图标；序列化成固定的 {@code null} 以便往返 */
 	record NullSelection() implements BlockStateSelection {

@@ -102,7 +102,7 @@ public class BlockStateRenderer {
 			float side = 1.0f / size;
 			int i = used++;
 			int cellX = i % size, cellY = i / size;
-			float u = cellX * side, v = cellY * side;
+			float u = cellX * side;
 			float v0 = 1.0F - cellY * side;   // 上边（v=1 是 GL 顶部）
 			float v1 = v0 - side;             // 下边
 			return new TextureUV(u, u + side, v0, v1, cellX, cellY);

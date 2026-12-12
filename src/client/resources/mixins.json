@@ -51,6 +51,8 @@
     "accessors.MinecraftAccessor",
     "accessors.MouseHandlerAccessor",
     "accessors.MultiPlayerGameModeAccessor",
+    "accessors.StateHolderAccessor",
+    "accessors.implementations.StateHolderMixin",
     "accessors.mutable.GuiGraphicsExtractorMixin",
     "debug.ConnectionMixin",
     "events.AbstractContainerMenuMixin",
