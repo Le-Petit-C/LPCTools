@@ -198,35 +198,36 @@ public class SelectionScreen<T> extends GuiBase {
 		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 		double position = ScrollBarInfo.getPosition(scrollBarInfo);
 		int startIndex = getListIndexAtX(position, 0), endIndex = getListIndexAtX(position + getScreenWidth(), optionList.size() - 1);
-		context.pose().pushMatrix().translate((float) -position, 0);
+		GuiContext malilibContext = GuiContext.fromGuiGraphics(context);
+		malilibContext.pose().pushMatrix().translate((float) -position, 0);
 		int dividerBottom = scrollBarInfo == null ? getScreenHeight() : getScreenHeight() - (scrollBarThickness + 2);
 		for(int i = startIndex; i <= endIndex; ++i){
 			var list = optionList.get(i);
 			// 绘制分割线
-			if(i != 0) context.fill(list.x - 1, titleHeight, list.x, dividerBottom,
+			if(i != 0) malilibContext.fill(list.x - 1, titleHeight, list.x, dividerBottom,
 				getDividerColor(i == selectedList || i == selectedList + 1));
-			context.pose().pushMatrix().translate(list.x, titleHeight);
-			context.enableScissor(0, 0, list.getScreenWidth(), list.getScreenHeight());
-			list.renderEx(context, dMouseX + position - list.x, dMouseY - titleHeight);
-			context.disableScissor();
-			context.pose().popMatrix();
+			malilibContext.pose().pushMatrix().translate(list.x, titleHeight);
+			malilibContext.enableScissor(0, 0, list.getScreenWidth(), list.getScreenHeight());
+			list.renderEx(malilibContext, dMouseX + position - list.x, dMouseY - titleHeight);
+			malilibContext.disableScissor();
+			malilibContext.pose().popMatrix();
 		}
-		context.pose().popMatrix();
+		malilibContext.pose().popMatrix();
 		// 绘制横向滚动条
 		if(scrollBarInfo != null) {
 			boolean highlighted = (selectedList < 0 || selectedList >= optionList.size()) && isHoldingScrollBar;
 			// 绘制滚动条背景
-			context.fill(0, getScreenHeight() - 1 - scrollBarThickness, getScreenWidth(), getScreenHeight() - 1, getScrollBarBackgroundColor(highlighted));
+			malilibContext.fill(0, getScreenHeight() - 1 - scrollBarThickness, getScreenWidth(), getScreenHeight() - 1, getScrollBarBackgroundColor(highlighted));
 			// 绘制滚动条
 			double k = (double)getScreenWidth() / scrollBarInfo.contentSize;
 			double scrollBarLeft = scrollBarInfo.currentPosition * k;
 			double scrollBarWidth = getScreenWidth() * k;
 			// 使用translate+scale，避免因为四舍五入导致的锯齿
-			context.pose().pushMatrix()
+			malilibContext.pose().pushMatrix()
 				.translate((float) scrollBarLeft, getScreenHeight() - 1 - scrollBarThickness)
 				.scale((float) scrollBarWidth, 1.0f);
-			context.fill(0, 0, 1, scrollBarThickness, getScrollBarColor(highlighted));
-			context.pose().popMatrix();
+			malilibContext.fill(0, 0, 1, scrollBarThickness, getScrollBarColor(highlighted));
+			malilibContext.pose().popMatrix();
 		}
 	}
 	
@@ -360,44 +361,48 @@ public class SelectionScreen<T> extends GuiBase {
 		
 		int getRight(){ return x + getScreenWidth(); }
 		
-		public void renderEx(GuiGraphicsExtractor context, double mouseX, double mouseY) {
+		public void renderEx(GuiContext malilibContext, double mouseX, double mouseY) {
 			tickScrollBarInfo(scrollBarInfo, millisTimer);
 			boolean highlighted = index == selectedList;
-			if(highlighted) context.fill(0, 0, getScreenWidth(), getScreenHeight(), backgroundHighlightColor.getIntegerValue());
+			if(highlighted) malilibContext.fill(0, 0, getScreenWidth(), getScreenHeight(), backgroundHighlightColor.getIntegerValue());
 			if(scrollBarInfo != null){
 				// 绘制滚动条背景
-				context.fill(getScreenWidth() - 1 - scrollBarThickness, 0, getScreenWidth() - 1, getScreenHeight(), getScrollBarBackgroundColor(highlighted));
+				malilibContext.fill(getScreenWidth() - 1 - scrollBarThickness, 0, getScreenWidth() - 1, getScreenHeight(), getScrollBarBackgroundColor(highlighted));
 				// 绘制滚动条
 				double k = (double)getScreenHeight() / scrollBarInfo.contentSize;
 				double scrollBarTop = scrollBarInfo.currentPosition * k;
 				double scrollBarHeight = getScreenHeight() * k;
 				// 使用translate+scale，避免因为四舍五入导致的锯齿
-				context.pose().pushMatrix()
+				malilibContext.pose().pushMatrix()
 					.translate(getScreenWidth() - 1 - scrollBarThickness, (float) scrollBarTop)
 					.scale(1.0f, (float) scrollBarHeight);
-				context.fill(0, 0, scrollBarThickness, 1, getScrollBarColor(highlighted));
-				context.pose().popMatrix();
+				malilibContext.fill(0, 0, scrollBarThickness, 1, getScrollBarColor(highlighted));
+				malilibContext.pose().popMatrix();
 			}
 			double position = ScrollBarInfo.getPosition(scrollBarInfo);
-			context.pose().translate(0.0f, (float) -position);
-			double translatedMouseY = mouseY + position;
-			int startIndex = (int) Math.floor(position / buttonStride);
-			int endIndex = Math.min((int) Math.ceil((position + getScreenHeight()) / buttonStride), optionButtons.length);
-			boolean canHighlight = mouseY >= 0 && mouseY < getScreenHeight();
-			GuiContext guiContext = GuiContext.fromGuiGraphics(context);
-			for(int i = Math.max(startIndex, 0); i < endIndex && i < optionButtons.length; ++i){
-				var button = optionButtons[i];
-				boolean highlight = i == selectedIndex || (canHighlight && optionButtons[i].isMouseOver((int) mouseX, (int) translatedMouseY));
-				int tx, ty;
-				if(highlight) {
-					tx = button.getX() + button.getWidth() / 2;
-					ty = button.getY() + button.getHeight() / 2;
+			malilibContext.pose().pushMatrix();
+			try {
+				malilibContext.pose().translate(0.0f, (float) -position);
+				double translatedMouseY = mouseY + position;
+				int startIndex = (int) Math.floor(position / buttonStride);
+				int endIndex = Math.min((int) Math.ceil((position + getScreenHeight()) / buttonStride), optionButtons.length);
+				boolean canHighlight = mouseY >= 0 && mouseY < getScreenHeight();
+				for(int i = Math.max(startIndex, 0); i < endIndex && i < optionButtons.length; ++i){
+					var button = optionButtons[i];
+					boolean highlight = i == selectedIndex || (canHighlight && optionButtons[i].isMouseOver((int) mouseX, (int) translatedMouseY));
+					int tx, ty;
+					if(highlight) {
+						tx = button.getX() + button.getWidth() / 2;
+						ty = button.getY() + button.getHeight() / 2;
+					}
+					else {
+						tx = (int) mouseX;
+						ty = (int) translatedMouseY;
+					}
+					button.render(malilibContext, tx, ty, highlight);
 				}
-				else {
-					tx = (int) mouseX;
-					ty = (int) translatedMouseY;
-				}
-				button.render(guiContext, tx, ty, highlight);
+			} finally {
+				malilibContext.pose().popMatrix();
 			}
 		}
 		
@@ -428,7 +433,7 @@ public class SelectionScreen<T> extends GuiBase {
 			super(x, y, 20, height, option.getName().getString());
 			setWidth(calculateTextButtonWidth(displayString, textRenderer, buttonHeight));
 			if(option.getComment() instanceof Component comment) setHoverStrings(comment.getString());
-			setActionListener((button, mouseButton)->option.onSelected(yourDepth, screen));
+			setActionListener((_, _)->option.onSelected(yourDepth, screen));
 		}
 	}
 	

@@ -25,8 +25,9 @@ public class ItemConfig extends LPCUniqueConfigBase {
 	}
 	@Override public void getButtonOptions(ButtonOptionArrayList res) {
 		res.add(-1, (IButtonActionListener) null, null, (x, y, w, h, key, listener, consumer, reset)->
-			consumer.addButton(new ItemButton(item, x + w / 2, y + h / 2, List.of(item.getName(item.getDefaultInstance()).getString(), DataUtils.getItemId(item))), null));
-		res.add(1, (b, m)->chooseBlock(), item.getName(item.getDefaultInstance())::getString, buttonGenericAllocator);
+			consumer.addButton(new ItemButton(item, x + w / 2, y + h / 2, List.of(DataUtils.getItemDisplayName(item), DataUtils.getItemId(item))), null));
+		// 用 lambda 而不是 getName(...)::getString：后者会立刻求值，进入世界前没有物品组件会抛异常
+		res.add(1, (b, m)->chooseBlock(), ()->DataUtils.getItemDisplayName(item), buttonGenericAllocator);
 	}
 	public Item getItem(){return item;}
 	public void setBlock(Item item){

@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Vec3d;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -22,7 +23,7 @@ public class Vec3dFromCoordinates extends AbstractSupplierWithTypeDeterminedSubS
 	@Override protected SupplierStorage<?>[] getSubSuppliers(){ return subSuppliers; }
 	
 	@Override public @NotNull ScriptNotNullSupplier<Vec3>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledDouble1Supplier = compileCheckedDouble(x.get(), environment);
 		var compiledDouble2Supplier = compileCheckedDouble(y.get(), environment);
 		var compiledDouble3Supplier = compileCheckedDouble(z.get(), environment);

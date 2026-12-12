@@ -43,9 +43,9 @@
 		"fabric-api": "*"
 	},
 	"suggests": {
-		"malilib": "0.28.9",
-		"minihud": "0.39.8",
-		"litematica": "0.27.9",
-		"tweakeroo": "0.28.6"
+		"malilib": "0.28.13",
+		"minihud": "0.39.12",
+		"litematica": "0.27.15",
+		"tweakeroo": "0.28.11"
 	}
 }

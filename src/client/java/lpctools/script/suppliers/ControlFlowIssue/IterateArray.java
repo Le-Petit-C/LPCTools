@@ -8,6 +8,7 @@ import lpctools.script.IScript;
 import lpctools.script.IScriptWithSubScript;
 import lpctools.script.editScreen.ScriptDisplayWidget;
 import lpctools.script.editScreen.WidthAutoAdjustTextField;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -54,7 +55,7 @@ public class IterateArray extends AbstractSupplierWithTypeDeterminedSubSuppliers
 	}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledIterableSupplier = array.get().compileCheckedNotNull(environment);
 		var compiledLoopBody = loopBody.compileCheckedNotNull(environment);
 		var variableRef = environment.getVariableReference(variableName);

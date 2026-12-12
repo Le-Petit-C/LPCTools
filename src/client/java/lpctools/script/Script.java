@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import fi.dy.masa.malilib.util.FileUtils;
 import lpctools.script.editScreen.ScriptEditScreen;
 import lpctools.script.editScreen.WidthAutoAdjustTextField;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.exceptions.ScriptException;
 import lpctools.script.exceptions.ScriptRuntimeException;
 import lpctools.script.runtimeInterfaces.ScriptRunnable;
@@ -92,7 +93,7 @@ public class Script extends AbstractScriptWithSubScript implements IScriptWithSu
 			Path scriptDirectoryPath = FileUtils.getConfigDirectory().resolve(scriptDirectoryName);
 			Path oldPath = scriptDirectoryPath.resolve(this.id + ".json");
 			Path newPath = scriptDirectoryPath.resolve(id + ".json");
-			FileUtils.renameFile(oldPath, newPath, s->{});
+			FileUtils.renameFile(oldPath, newPath, _ ->{});
 			ScriptsConfig.instance.existScript.remove(this.id);
 		}
 		this.id = id;
@@ -163,7 +164,7 @@ public class Script extends AbstractScriptWithSubScript implements IScriptWithSu
 	
 	public boolean hasExceptions(){return !exceptions.isEmpty();}
 	public void putException(IScript source, ScriptException exception){
-		exceptions.computeIfAbsent(source, v->new ArrayList<>()).add(exception);
+		exceptions.computeIfAbsent(source, _ ->new ArrayList<>()).add(exception);
 		config.getPage().markNeedUpdate();
 	}
 	public void clearExceptions(){
@@ -174,10 +175,15 @@ public class Script extends AbstractScriptWithSubScript implements IScriptWithSu
 	
 	private ScriptRunnable compile(){
 		var environment = new CompileEnvironment();
-		var func = operations.compileNotNull(environment);
-		var runtimeVariableMapSupplier = environment.createRuntimeVariableMapSupplier();
-		needRecompile = false;
-		return ()->func.scriptApply(runtimeVariableMapSupplier.get());
+		try {
+			var func = operations.compileNotNull(environment);
+			var runtimeVariableMapSupplier = environment.createRuntimeVariableMapSupplier();
+			needRecompile = false;
+			return ()->func.scriptApply(runtimeVariableMapSupplier.get());
+		} catch (ScriptCompileException e) {
+			putException(e);
+			return null;
+		}
 	}
 	
 	@Override public void close() {trigger.close();}

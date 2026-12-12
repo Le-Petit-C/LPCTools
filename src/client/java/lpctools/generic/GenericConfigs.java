@@ -2,8 +2,8 @@ package lpctools.generic;
 
 import fi.dy.masa.malilib.hotkeys.KeyAction;
 import fi.dy.masa.malilib.hotkeys.KeybindSettings;
-import it.unimi.dsi.fastutil.doubles.Double2DoubleFunction;
 import lpctools.lpcfymasaapi.LPCConfigList;
+import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ArrayOptionListConfig;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigOpenGuiConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.HotkeyConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.*;
@@ -11,12 +11,9 @@ import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.IntegerConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import lpctools.util.CachedSupplier;
-import lpctools.util.javaex.PriorityThreadPoolExecutor;
+import lpctools.util.inGame.HasCommandMethod;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 import static lpctools.LPCTools.*;
 import static lpctools.generic.GenericData.*;
@@ -41,9 +38,6 @@ public class GenericConfigs {
     public static final IntegerConfig indentShift = addIntegerConfig("indentShift", 0, 0, 100);
     public static final BooleanConfig useLabelIndent = addBooleanConfig("useLabelIndent", false);
     static {useLabelIndent.setValueChangeCallback(()-> useLabelIndent.getPage().markNeedUpdate());}
-    public static final BooleanThirdListConfig useIndependentThreadPool = addBooleanThirdListConfig("threadPool", true, null);
-    public static final IntegerConfig threadCountConfig = addIntegerConfig(useIndependentThreadPool, "threadCount", Runtime.getRuntime().availableProcessors(),
-        1, Runtime.getRuntime().availableProcessors() - 1, GenericConfigs::threadCountConfigCallback);
     public static final IntegerConfig spawnLightLevelLimit = addIntegerConfig("spawnLightLevelLimit", 0, 0, 15, runSpawnConditionChanged);
     public static final BooleanConfig liquidPlacesAsCanSpawn = addBooleanConfig("liquidPlacesAsCanSpawn", false, runSpawnConditionChanged);
     public static final BlockListConfig extraSpawnBlocks = addBlockListConfig("extraSpawnBlocks", defaultExtraSpawnBlocks, runSpawnConditionChanged);
@@ -57,32 +51,25 @@ public class GenericConfigs {
     @SuppressWarnings("unused")
     public static final ButtonConfig clearLPCToolsCache = addButtonConfig("clearLPCToolsCache", (b, m)->CachedSupplier.clearAllCache());
     public static final IntegerConfig updateLimitPerFrame = addIntegerConfig("updateLimitPerFrame", 8192);
-    public static final UniqueDoubleConfig zFightBias = addConfigEx(l->new UniqueDoubleConfig(l, "zFightBias", 1.0 / (1 << 18), 1.0 / (1 << 30), 1, GenericConfigs::zFightBiasCallback)).logMode();
     public static final UniqueIntegerConfig maxCommandLength = addConfigEx(l->new UniqueIntegerConfig(l, "maxCommandLength", 32767, 0, Integer.MAX_VALUE, null));
-    static {threadCountConfig.onValueChanged();}
+    public static final ArrayOptionListConfig<HasCommandMethod> hasCommandMethod = addArrayOptionListConfig("hasCommandMethod");
+    static {
+        for(HasCommandMethod method : HasCommandMethod.values())
+            hasCommandMethod.addOption(hasCommandMethod.getFullTranslationKey() + '.' + method.name().toLowerCase(),
+                method.name().toLowerCase(), method);
+    }
+    static {addConfig(OperationSpeedLimit.limitOperationSpeed);}
+    static {addConfig(Bypassing.bypassing);}
+    public static final FunctionalBlocks functionalBlocks = addConfigEx(l->new FunctionalBlocks(l, "functionalBlocks"));
     static {listStack.pop();}
     
     private static double hitBoxClamp(double x) {
-        return Math.min(Math.max(x, 0), 16);
+        return Math.clamp(x, 0, 16);
     }
     private static void hitBoxCallback() {
         Vec3 pos = hitBoxRequirement.getPos();
         if(hitBoxClamp(pos.x()) != pos.x() || hitBoxClamp(pos.y()) != pos.y() || hitBoxClamp(pos.z()) != pos.z())
             hitBoxRequirement.setPos(new Vec3(hitBoxClamp(pos.x()), hitBoxClamp(pos.y()), hitBoxClamp(pos.z())));
         else runSpawnConditionChanged.onValueChanged();
-    }
-    
-    private static void threadCountConfigCallback(){
-        PriorityThreadPoolExecutor newPool;
-        newPool = new PriorityThreadPoolExecutor(
-            threadCountConfig.getAsInt(), threadCountConfig.getAsInt(),
-            1, TimeUnit.SECONDS
-        );
-        ThreadPoolExecutor oldPool = threadPool;
-        threadPool = newPool;
-        if(oldPool != null) oldPool.close();
-    }
-    private static void zFightBiasCallback() {
-        GenericUtils.zFightBias = (float)zFightBias.getDoubleValue();
     }
 }

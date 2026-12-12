@@ -2,13 +2,18 @@ package lpctools.generic;
 
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.MutableAABB;
+import lpctools.util.inGame.InGameManager;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,22 +26,12 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import static lpctools.debugs.DebugConfigs.*;
 import static lpctools.generic.GenericConfigs.*;
-import static lpctools.generic.GenericData.*;
 import static lpctools.util.DataUtils.*;
 
-@SuppressWarnings("unused")
 public class GenericUtils {
-    static float zFightBias = (float)GenericConfigs.zFightBias.getDoubleValue();
-    public static float zFightBias(){ return zFightBias; }
     public static class MobSpawnTest {
         private final MutableAABB entityAABB = new MutableAABB();
         private final MutableAABB blockAABBPartCache = new MutableAABB();
-        private final BlockPos.MutableBlockPos blockPosCache = new BlockPos.MutableBlockPos();
-        private final Shapes.DoubleLineConsumer forAllBoxesTask =
-            (x1, y1, z1, x2, y2, z2)->{
-            blockAABBPartCache.set(x1, y1, z1, x2, y2, z2).moveAndSet(blockPosCache);
-            if(entityAABB.intersects(blockAABBPartCache)) booleanCache = true;
-        };
         private boolean booleanCache;
         private MobSpawnTest() {}
         public boolean mayMobSpawnAt(@NotNull BlockGetter world, @Nullable LevelLightEngine light, BlockPos pos){
@@ -52,10 +47,10 @@ public class GenericUtils {
             for(BlockPos pos1 : AlgorithmUtils.iterateInBoxTouched(entityAABB)) {
                 VoxelShape collisionShape = world.getBlockState(pos1).getCollisionShape(world, pos1);
                 if(collisionShape.isEmpty()) continue;
-                else {
-                    blockPosCache.set(pos1);
-                    collisionShape.forAllBoxes(forAllBoxesTask);
-                }
+                else collisionShape.move(pos1).forAllBoxes((x1, y1, z1, x2, y2, z2)->{
+                    blockAABBPartCache.set(x1, y1, z1, x2, y2, z2);
+                    if(entityAABB.intersects(blockAABBPartCache)) booleanCache = true;
+                });
                 if(booleanCache) return false;
             }
             int fluidLevel = block.getFluidState().getAmount();
@@ -75,66 +70,37 @@ public class GenericUtils {
         if(steppedBlock.isSolidRender()) return true;
         return steppedBlock.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP, SupportType.FULL);
     }
-    
-    private static void asyncTest(CompletableFuture<?> future){
-        if(!showExecuteTime.getAsBoolean()) return;
-        synchronized (synchronizeRunnableCountObject){
-            if(runnableCount++ == 0){
-                executeStartMillis = System.currentTimeMillis();
-            }
-        }
-        future.whenComplete((result, e)->{
-            boolean notifyPlayer;
-            synchronized (synchronizeRunnableCountObject){
-                notifyPlayer = (--runnableCount == 0);
-            }
+
+    @Contract("_->param1")
+    private static <T> CompletableFuture<T> asyncTest(CompletableFuture<T> future){
+        if(!showExecuteTime.getAsBoolean()) return future;
+        if(runnableCount.getAndAdd(1) == 0)
+            executeStartMillis = System.currentTimeMillis();
+        future.whenComplete((_, _)->{
+            boolean notifyPlayer = runnableCount.getAndAdd(-1) == 0;
             if(notifyPlayer) clientMessage("Task done. Took "
                 + (System.currentTimeMillis() - executeStartMillis)
                 + " millis.", false);
         });
+        return future;
     }
-    
-    public static CompletableFuture<Void> runAsync(Runnable runnable){
-        CompletableFuture<Void> ret;
-        if(useIndependentThreadPool.getBooleanValue())
-            ret = CompletableFuture.runAsync(runnable, threadPool);
-        else ret = CompletableFuture.runAsync(runnable);
-        asyncTest(ret);
-        return ret;
+
+    public static Executor getExecutor() { return Util.backgroundExecutor(); }
+    public static CompletableFuture<Void> runAsync(Runnable runnable) {
+        return asyncTest(CompletableFuture.runAsync(runnable, getExecutor()));
     }
     public static <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier){
-        CompletableFuture<T> ret;
-        if(useIndependentThreadPool.getBooleanValue())
-            ret = CompletableFuture.supplyAsync(supplier, threadPool);
-        else ret = CompletableFuture.supplyAsync(supplier);
-        asyncTest(ret);
-        return ret;
+        return asyncTest(CompletableFuture.supplyAsync(supplier, getExecutor()));
     }
-    public static CompletableFuture<Void> runAsync(Runnable runnable, double priority){
-        CompletableFuture<Void> ret;
-        if(useIndependentThreadPool.getBooleanValue()){
-            ret = new CompletableFuture<>();
-            threadPool.execute(()->{
-                runnable.run();
-                ret.complete(null);
-                }, priority);
-        }
-        else ret = CompletableFuture.runAsync(runnable);//不用自定义线程池时不支持优先级
-        asyncTest(ret);
-        return ret;
+
+    public static boolean hasCommand(InGameManager manager, String commandWord, boolean needCreative) {
+        if(needCreative && !manager.player.isCreative()) return false;
+        return switch (hasCommandMethod.get()) {
+            case COMMAND_TREE -> manager.getCommands().getRoot().getChild(commandWord) != null;
+            case PERMISSION -> manager.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        };
     }
-    public static <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier, double priority){
-        CompletableFuture<T> ret;
-        if(useIndependentThreadPool.getBooleanValue()){
-            ret = new CompletableFuture<>();
-            threadPool.execute(()->ret.complete(supplier.get()), priority);
-        }
-        else ret = CompletableFuture.supplyAsync(supplier);//不用自定义线程池时不支持优先级
-        asyncTest(ret);
-        return ret;
-    }
-    
-    private static final Object synchronizeRunnableCountObject = new Object();
-    private static int runnableCount;
+
+    private static final AtomicInteger runnableCount = new AtomicInteger();
     private static long executeStartMillis;
 }

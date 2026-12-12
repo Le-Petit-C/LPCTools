@@ -29,6 +29,9 @@ import lpctools.script.suppliers.Iterable.*;
 import lpctools.script.suppliers.Random.*;
 import lpctools.script.suppliers.String.*;
 import lpctools.script.suppliers.TagKey.ConstantTagKey;
+import lpctools.script.suppliers.Task.InteractBlockTask;
+import lpctools.script.suppliers.Task.MineBlockTask;
+import lpctools.script.suppliers.Task.PlaceBlockTask;
 import lpctools.script.suppliers.Type.*;
 import lpctools.script.suppliers.Vec3d.*;
 import net.minecraft.core.BlockPos;
@@ -51,6 +54,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -185,6 +189,7 @@ public class ScriptSupplierLake {
 		registerType(IntegerProperty.class, ConstantIntegerBlockProperty::new, "integerBlockProperty");
 		registerType(EnumProperty.class, ConstantEnumBlockProperty::new, "enumBlockProperty");
 		registerType(TagKey.class, ConstantTagKey::new, "tagKey");
+		registerType(CompletableFuture.class, parent -> new Null<>(parent, CompletableFuture.class), "task");
 	}
 	
 	//注册suppliers
@@ -212,14 +217,21 @@ public class ScriptSupplierLake {
 		registerPrecise("iterateArray", ControlFlowIssue.class, IterateArray.class, IterateArray::new);
 		registerPrecise("iterateIterable", ControlFlowIssue.class, IterateIterable.class, IterateIterable::new);
 		registerPrecise("clientMessage", ControlFlowIssue.class, ClientMessage.class, ClientMessage::new);
+		registerPrecise("sendCommand", ControlFlowIssue.class, SendCommand.class, SendCommand::new);
+		registerPrecise("sendChat", ControlFlowIssue.class, SendChat.class, SendChat::new);
 		registerPrecise("doAttack", ControlFlowIssue.class, DoAttack.class, DoAttack::new);
 		registerPrecise("doItemUse", ControlFlowIssue.class, DoItemUse.class, DoItemUse::new);
 		registerPrecise("attackBlock", ControlFlowIssue.class, AttackBlock.class, AttackBlock::new);
+		registerPrecise("mineBlock", CompletableFuture.class, MineBlockTask.class, MineBlockTask::new);
 		registerPrecise("interactBlock", ControlFlowIssue.class, InteractBlock.class, InteractBlock::new);
+		registerPrecise("interactBlockEx", CompletableFuture.class, InteractBlockTask.class, InteractBlockTask::new);
+		registerPrecise("placeBlock", CompletableFuture.class, PlaceBlockTask.class, PlaceBlockTask::new);
 		registerPrecise("attackEntity", ControlFlowIssue.class, AttackEntity.class, AttackEntity::new);
 		registerPrecise("interactEntity", ControlFlowIssue.class, InteractEntity.class, InteractEntity::new);
 		registerPrecise("clickSlot", ControlFlowIssue.class, ClickSlot.class, ClickSlot::new);
 		registerPrecise("tryRestock", ControlFlowIssue.class, TryRestock.class, TryRestock::new);
+		registerPrecise("cancelTask", ControlFlowIssue.class, CancelTask.class, CancelTask::new);
+		registerPrecise("enableScript", ControlFlowIssue.class, EnableScript.class, EnableScript::new);
 		//注册boolean suppliers
 		registerPrecise("constantBoolean", Boolean.class, ConstantBoolean.class, ConstantBoolean::new);
 		registerPrecise("and", Boolean.class, And.class, And::new);
@@ -261,6 +273,7 @@ public class ScriptSupplierLake {
 		registerPrecise("objectToString", String.class, ObjectToString.class, ObjectToString::new);
 		//注册array suppliers
 		registerPrecise("newArray", Object[].class, NewArray.class, NewArray::new);
+		registerPrecise("ofObjectArray", Object[].class, OfObjectArray.class, OfObjectArray::new);
 		//注册type suppliers
 		registerPrecise("objectType", ScriptType.class, ObjectType.class, ObjectType::new);
 		registerPrecise("constantType", ScriptType.class, ConstantType.class, ConstantType::new);
@@ -383,7 +396,7 @@ public class ScriptSupplierLake {
 		if (suppliersTemp.containsKey(key)) return false;
 		suppliersTemp.put(key, registration);
 		suppliersInverseMapTemp.put(registration.supplierClass, registration);
-		suppliersFromClassTemp.computeIfAbsent(clazz, v -> new LinkedHashSet<>()).add(registration);
+		suppliersFromClassTemp.computeIfAbsent(clazz, _ -> new LinkedHashSet<>()).add(registration);
 		return true;
 	}
 	

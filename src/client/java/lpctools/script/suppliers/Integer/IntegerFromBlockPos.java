@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Integer;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptIntegerSupplier;
 import lpctools.script.suppliers.AbstractOperatorResultSupplier;
 import lpctools.util.operatorUtils.Operators;
@@ -19,7 +20,7 @@ public class IntegerFromBlockPos extends AbstractOperatorResultSupplier<Operator
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptIntegerSupplier
-	compileInteger(CompileEnvironment environment) {
+	compileInteger(CompileEnvironment environment) throws ScriptCompileException {
 		var sign = operatorSign;
 		var posSupplier = pos.get().compileCheckedNotNull(environment);
 		return map->sign.integerFromBlockPos(posSupplier.scriptApply(map));

@@ -6,13 +6,17 @@ import fi.dy.masa.malilib.event.RenderEventHandler;
 import fi.dy.masa.malilib.interfaces.IRangeChangeListener;
 import fi.dy.masa.malilib.interfaces.IRenderer;
 import fi.dy.masa.malilib.render.GuiContext;
+import lpctools.mixinInterfaces.BeforeClientboundLevelChunkWithLightPacketHandle;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,6 +31,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -47,14 +52,14 @@ public class Registries {
         callbacks->screen->callbacks.orCircuit(callback->callback.beforeScreenChange(screen)));
     public static final UnregistrableRegistryBase<Runnable, ScreenChangedCallback> ON_SCREEN_CHANGED = new UnregistrableRegistryBase<>(
         callbacks->()-> {
-            Minecraft mc = Minecraft.getInstance();
-            Screen screen = mc.screen;
+            Gui gui = Minecraft.getInstance().gui;
+            Screen screen = gui.screen();
             loop:
             while(true) {
                 for(ScreenChangedCallback screenChangedCallback : callbacks) {
                     screenChangedCallback.onScreenChanged(screen);
-                    if(mc.screen != screen) {
-                        screen = mc.screen;
+                    if(gui.screen() != screen) {
+                        screen = gui.screen();
                         continue loop;
                     }
                 }
@@ -62,13 +67,16 @@ public class Registries {
             }
         });
     public static final UnregistrableRegistry<ContainerContentInitializedCallback> CLIENT_CONTAINER_CONTENT_INITIALIZED = UnregistrableRegistry.fanOut(ContainerContentInitializedCallback.class);
+    public static final UnregistrableRegistry<MerchantOffersUpdated> CLIENT_MERCHANT_OFFERS_UPDATED = UnregistrableRegistry.fanOut(MerchantOffersUpdated.class);
     public static final UnregistrableRegistry<ClientTickEvents.StartTick> START_CLIENT_TICK = UnregistrableRegistry.fanOut(ClientTickEvents.StartTick.class, ClientTickEvents.START_CLIENT_TICK);
     public static final UnregistrableRegistry<ClientTickEvents.EndTick> END_CLIENT_TICK = UnregistrableRegistry.fanOut(ClientTickEvents.EndTick.class, ClientTickEvents.END_CLIENT_TICK);
+    public static final UnregistrableRegistry<ClientReceiveMessageEvents.Game> CLIENT_GAME_MESSAGE = UnregistrableRegistry.fanOut(ClientReceiveMessageEvents.Game.class, ClientReceiveMessageEvents.GAME);
+    public static final UnregistrableRegistry<ClientReceiveMessageEvents.Chat> CLIENT_CHAT_MESSAGE = UnregistrableRegistry.fanOut(ClientReceiveMessageEvents.Chat.class, ClientReceiveMessageEvents.CHAT);
     public static final UnregistrableRegistry<ClientChunkEvents.Load> CLIENT_CHUNK_LOAD = UnregistrableRegistry.fanOut(ClientChunkEvents.Load.class, ClientChunkEvents.CHUNK_LOAD);
     public static final UnregistrableRegistry<ClientChunkEvents.Unload> CLIENT_CHUNK_UNLOAD = UnregistrableRegistry.fanOut(ClientChunkEvents.Unload.class, ClientChunkEvents.CHUNK_UNLOAD);
     public static final UnregistrableRegistry<WorldPreMainRender> PRE_MAIN = UnregistrableRegistry.fanOut(WorldPreMainRender.class);
-    public static final UnregistrableRegistry<LevelRenderEvents.AfterBlockOutlineExtraction> AFTER_BLOCK_OUTLINE_EXTRACTION = UnregistrableRegistry.fanOut(LevelRenderEvents.AfterBlockOutlineExtraction.class, LevelRenderEvents.AFTER_BLOCK_OUTLINE_EXTRACTION);
-    public static final UnregistrableRegistry<LevelRenderEvents.EndExtraction> END_EXTRACTION = UnregistrableRegistry.fanOut(LevelRenderEvents.EndExtraction.class, LevelRenderEvents.END_EXTRACTION);
+    public static final UnregistrableRegistry<LevelExtractionEvents.AfterBlockOutlineExtraction> AFTER_BLOCK_OUTLINE_EXTRACTION = UnregistrableRegistry.fanOut(LevelExtractionEvents.AfterBlockOutlineExtraction.class, LevelExtractionEvents.AFTER_BLOCK_OUTLINE_EXTRACTION);
+    public static final UnregistrableRegistry<LevelExtractionEvents.EndExtraction> END_EXTRACTION = UnregistrableRegistry.fanOut(LevelExtractionEvents.EndExtraction.class, LevelExtractionEvents.END_EXTRACTION);
     public static final UnregistrableRegistry<LevelRenderEvents.StartMain> START_MAIN = UnregistrableRegistry.fanOut(LevelRenderEvents.StartMain.class, LevelRenderEvents.START_MAIN);
     public static final UnregistrableRegistry<LevelRenderEvents.AfterOpaqueTerrain> AFTER_OPAQUE_TERRAIN = UnregistrableRegistry.fanOut(LevelRenderEvents.AfterOpaqueTerrain.class, LevelRenderEvents.AFTER_OPAQUE_TERRAIN);
     public static final UnregistrableRegistry<LevelRenderEvents.AfterSolidFeatures> AFTER_SOLID_FEATURES = UnregistrableRegistry.fanOut(LevelRenderEvents.AfterSolidFeatures.class, LevelRenderEvents.AFTER_SOLID_FEATURES);
@@ -101,10 +109,15 @@ public class Registries {
                 callbacks.forEach(callback->callback.updateBetweenX(minZ, maxZ));}
         });
     public static final UnregistrableRegistry<ResourceReloadCallback> CLIENT_RESOURCE_RELOAD = UnregistrableRegistry.fanOut(ResourceReloadCallback.class);
+    // 客户端收到并应用了新的标签数据（由 ClientPacketListener#handleUpdateTags 末端触发）。
+    // 单人下客户端不会自己 apply（与服务端共用注册表实例），但服务端已先行绑定，所以此时标签同样是新的
+    public static final UnregistrableRegistry<ClientTagsUpdated> CLIENT_TAGS_UPDATED = UnregistrableRegistry.fanOut(ClientTagsUpdated.class);
     public static final UnregistrableRegistry<BetweenRenderFrames> BETWEEN_RENDER_FRAMES = UnregistrableRegistry.fanOut(BetweenRenderFrames.class);
     public static final UnregistrableRegistry<ClientEntityEvents.Load> CLIENT_ENTITY_LOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Load.class, ClientEntityEvents.ENTITY_LOAD);
     public static final UnregistrableRegistry<ClientEntityEvents.Unload> CLIENT_ENTITY_UNLOAD = UnregistrableRegistry.fanOut(ClientEntityEvents.Unload.class, ClientEntityEvents.ENTITY_UNLOAD);
-    
+    public static final UnregistrableRegistryBase<BeforeClientboundLevelChunkWithLightPacketHandle.Input, BeforeClientboundLevelChunkWithLightPacketHandle> BEFORE_CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT_PACKET_HANDLE
+        = new UnregistrableRegistryBase<>(BeforeClientboundLevelChunkWithLightPacketHandle::generateRunner);
+
     static{
         var toolTipComponentInsertFirstRenderer = MASA_RENDER_TOOLTIP_COMPONENT_INSERTION_FIRST.runner();
         var toolTipComponentInsertMiddleRenderer = MASA_RENDER_TOOLTIP_COMPONENT_INSERTION_MIDDLE.runner();
@@ -194,10 +207,16 @@ public class Registries {
     public interface ResourceReloadCallback{
         void onResourceReload(ResourceManager manager);
     }
+    public interface ClientTagsUpdated {
+        void onClientTagsUpdated();
+    }
     public interface BetweenRenderFrames {
         void betweenFrames();
     }
     public interface ContainerContentInitializedCallback {
         void onContainerContentInitialized(AbstractContainerMenu menu);
+    }
+    public interface MerchantOffersUpdated {
+        void onMerchantOffersUpdated(MerchantMenu menu);
     }
 }

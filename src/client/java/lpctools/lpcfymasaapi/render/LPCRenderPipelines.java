@@ -39,8 +39,13 @@ public class LPCRenderPipelines {
 		return PositionColorPipelineLazyInitializer.positionColorPipeline(isLine, translucentBlend, depthTest, depthWrite, offsetMode, cull);
 	}
 
+	// cull 恒为 true。Quad 的 noCullIndices 是靠“正反两种绕序 + 面剔除”实现双面渲染的：
+	// 一个面朝相机时，它的反向绕序副本正好被剔除，所以每个面只画一遍。
+	// 如果把剔除关掉，noCullIndices 的每个面会被画两遍（半透明混合叠加、颜色更深），
+	// 而 cullIndices 变成双面可见——于是“使用面剔除”这个开关只会表现为画一遍/画两遍，
+	// 而不是有没有背面。这个参数一直是 false（26.2 时期引入），这次一并修正。
 	public static RenderPipeline positionColorPipeline(boolean isLine, boolean depthless) {
-		return PositionColorPipelineLazyInitializer.positionColorPipeline(isLine, true, !depthless, !depthless, depthless ? OffsetMode.NONE : OffsetMode.OFFSET_1, false);
+		return PositionColorPipelineLazyInitializer.positionColorPipeline(isLine, true, !depthless, !depthless, depthless ? OffsetMode.NONE : OffsetMode.OFFSET_1, true);
 	}
 
 	public enum OffsetMode {
@@ -165,6 +170,10 @@ public class LPCRenderPipelines {
 			return RenderPipeline.builder(
 				translucentBlend ? (isLine ? DEBUG_LINES_TRANSLUCENT_STAGE : POSITION_COLOR_TRANSLUCENT_STAGE)
 					: (isLine ? DEBUG_LINES_MASA_SIMPLE_STAGE : POSITION_COLOR_MASA_STAGE))
+				// Line 类形状用的是 PositionColorLineWidthVertex（12+4+4 = 20 字节），而 vanilla 的
+				// DEBUG_LINES_* stage 是 POSITION_COLOR（16 字节），少了 LineWidth 那 4 字节。
+				// 不覆盖的话 sizePerVertex 会是 16，每个顶点多写 4 字节，顶点数据错位并最终 BufferOverflow。
+				.withVertexBinding(0, isLine ? DefaultVertexFormat.POSITION_COLOR_LINE_WIDTH : DefaultVertexFormat.POSITION_COLOR)
 				.withCull(cull)
 				.withDepthStencilState(new DepthStencilState(depthTest ? CompareOp.LESS_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, depthWrite, offsetMode.depthBiasScaleFactor(), offsetMode.depthBiasConstant()))
 				.withLocation(getLocationId(isLine, translucentBlend, depthTest, depthWrite, offsetMode, cull))

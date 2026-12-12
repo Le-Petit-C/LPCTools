@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.mojang.blaze3d.platform.InputConstants;
 import fi.dy.masa.malilib.config.IConfigResettable;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.gui.LeftRight;
@@ -109,14 +110,14 @@ public class ConfigListConfig<T extends ILPCUniqueConfigBase> extends LPCUniqueC
     }
     
     @Override public void getButtonOptions(ButtonOptionArrayList res) {
-        res.add(new ButtonOption(-1, (button, mouseButton)->setExpanded(!expanded), null,
+        res.add(new ButtonOption(-1, (_, _)->setExpanded(!expanded), null,
             ILPCUniqueConfigBase.iconButtonAllocator(expanded ? MaLiLibIcons.ARROW_UP : MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER)));
-        res.add(new ButtonOption(1, (button, mouseButton)->onAddConfigClicked(subConfigs.size()), ()->buttonName, buttonGenericAllocator));
+        res.add(new ButtonOption(1, (_, _)->onAddConfigClicked(subConfigs.size()), ()->buttonName, buttonGenericAllocator));
         if(getParent() instanceof IMutableConfig) return;
-        res.add(new ButtonOption(-1, (button, mouseButton)->setHideOperationButton(!hideOperationButton),
+        res.add(new ButtonOption(-1, (_, _)->setHideOperationButton(!hideOperationButton),
             ()->hideOperationButton ? "<" : ">", buttonGenericAllocator));
         if(!hideOperationButton)
-            res.add(new ButtonOption(-1, (button, mouseButton)->setCondenseOperationButton(!condenseOperationButton),
+            res.add(new ButtonOption(-1, (_, _)->setCondenseOperationButton(!condenseOperationButton),
                 ()->condenseOperationButton ? "<>" : "><", buttonGenericAllocator));
     }
     
@@ -203,34 +204,34 @@ public class ConfigListConfig<T extends ILPCUniqueConfigBase> extends LPCUniqueC
         }
         private void posListener(ButtonBase ignored, int mouseButton){
             int position = getPosition();
-            if(parent.doCondenseOperationButton() && flipPosButton && (mouseButton == 0 || mouseButton == 1))
+            if(parent.doCondenseOperationButton() && flipPosButton && (mouseButton == InputConstants.MOUSE_BUTTON_LEFT || mouseButton == InputConstants.MOUSE_BUTTON_RIGHT))
                 mouseButton = 1 - mouseButton;
-            if(mouseButton == 0) {//往上移动
+            if(mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {//往上移动
                 if(position - 1 < 0) return;
                 Collections.swap(parent.subConfigs, position, position - 1);
                 parent.onValueChanged();
             }
-            else if(mouseButton == 1) {//往下移动
+            else if(mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) {//往下移动
                 if(position + 1 >= parent.subConfigs.size()) return;
                 Collections.swap(parent.subConfigs, position, position + 1);
                 parent.onValueChanged();
             }
-            else if(mouseButton == 2) flipPosButton = !flipPosButton;
+            else if(mouseButton == InputConstants.MOUSE_BUTTON_MIDDLE) flipPosButton = !flipPosButton;
             getPage().markNeedUpdate();
         }
         private void minusListener(ButtonBase ignored, int mouseButton){
             int position = getPosition();
-            if(parent.doCondenseOperationButton() && flipPosButton && (mouseButton == 0 || mouseButton == 1))
-                mouseButton = 1 - mouseButton;
-            if(mouseButton == 0) {
+            if(parent.doCondenseOperationButton() && flipPosButton && (mouseButton == InputConstants.MOUSE_BUTTON_LEFT || mouseButton == InputConstants.MOUSE_BUTTON_RIGHT))
+                mouseButton = InputConstants.MOUSE_BUTTON_LEFT + InputConstants.MOUSE_BUTTON_RIGHT - mouseButton;
+            if(mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
                 if (parent.removeCallback != null)
                     parent.removeCallback.accept(wrappedConfig);
                 parent.subConfigs.remove(position).close();
                 parent.onValueChanged();
                 getPage().markNeedUpdate();
             }
-            else if(mouseButton == 1) parent.onAddConfigClicked(position);//添加
-            else if(mouseButton == 2) {
+            else if(mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) parent.onAddConfigClicked(position);//添加
+            else if(mouseButton == InputConstants.MOUSE_BUTTON_MIDDLE) {
                 flipMinusButton = !flipMinusButton;
                 getPage().markNeedUpdate();
             }

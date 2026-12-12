@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Vec3d;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.core.BlockPos;
@@ -19,7 +20,7 @@ public class Vec3dFromBlockPos extends AbstractSupplierWithTypeDeterminedSubSupp
 	@Override protected SupplierStorage<?>[] getSubSuppliers(){ return subSuppliers; }
 	
 	@Override public @NotNull ScriptNotNullSupplier<Vec3>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledEntitySupplier = blockPos.get().compileCheckedNotNull(environment);
 		return map->Vec3.atLowerCornerOf(compiledEntitySupplier.scriptApply(map));
 	}

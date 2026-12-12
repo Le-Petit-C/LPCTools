@@ -2,6 +2,7 @@ package lpctools.script.suppliers.BlockPos;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractOperatorResultSupplier;
 import lpctools.util.operatorUtils.Operators;
@@ -20,7 +21,7 @@ public class BlockPosFromVec3d extends AbstractOperatorResultSupplier<Operators.
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<BlockPos>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var sign = operatorSign;
 		var vecSupplier = vec.get().compileCheckedNotNull(environment);
 		return map->sign.blockPosFromVec3d(vecSupplier.scriptApply(map));

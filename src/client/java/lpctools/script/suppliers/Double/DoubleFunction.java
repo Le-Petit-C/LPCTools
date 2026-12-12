@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Double;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptDoubleSupplier;
 import lpctools.script.suppliers.AbstractOperatorResultSupplier;
 import lpctools.util.operatorUtils.Operators;
@@ -18,7 +19,7 @@ public class DoubleFunction extends AbstractOperatorResultSupplier<Operators.Dou
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptDoubleSupplier
-	compileDouble(CompileEnvironment environment) {
+	compileDouble(CompileEnvironment environment) throws ScriptCompileException {
 		var sign = operatorSign;
 		var doubleSupplier = compileCheckedDouble(_double.get(), environment);
 		return map->sign.applyDouble(doubleSupplier.scriptApplyAsDouble(map));

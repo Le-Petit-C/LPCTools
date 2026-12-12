@@ -1,6 +1,7 @@
 package lpctools.script.suppliers.Random;
 
 import lpctools.script.CompileEnvironment;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.exceptions.ScriptRuntimeException;
 import lpctools.script.runtimeInterfaces.ScriptNullableSupplier;
 import lpctools.script.suppliers.IScriptSupplier;
@@ -8,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 public interface IRandomSupplier<T> extends IScriptSupplier<T> {
 	@Override default @NotNull ScriptNullableSupplier<T>
-	compile(CompileEnvironment environment){
+	compile(CompileEnvironment environment) throws ScriptCompileException {
 		var func = compileRandom(environment);
 		var targetClass = getSuppliedClass();
 		if(targetClass != Object.class) return runtimeVariableMap->{
@@ -22,5 +23,5 @@ public interface IRandomSupplier<T> extends IScriptSupplier<T> {
 			return (ScriptNullableSupplier<T>) func;
 	}
 	@NotNull ScriptNullableSupplier<Object>
-	compileRandom(CompileEnvironment environment);
+	compileRandom(CompileEnvironment environment) throws ScriptCompileException;
 }

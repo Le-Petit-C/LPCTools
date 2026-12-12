@@ -2,6 +2,7 @@ package lpctools.lpcfymasaapi.screen;
 
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
+import lpctools.util.DataUtils;
 import lpctools.util.javaex.ToBooleanFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -55,7 +56,7 @@ public class ChooseItemScreen extends GuiBase {
 		data.refreshSearchedItems("", searchedItems);
 	}
 	public static <T extends Item> ChooseItemScreen ofItems(@Nullable Screen parent, List<T> items, int width, int height, Consumer<T> callback){
-		return new ChooseItemScreen(parent, items, item->item, BuiltInRegistries.ITEM::getKey, item->item.getName(item.getDefaultInstance()).getString(), width, height, callback);
+		return new ChooseItemScreen(parent, items, item->item, BuiltInRegistries.ITEM::getKey, DataUtils::getItemDisplayName, width, height, callback);
 	}
 	public static <T extends Block> ChooseItemScreen ofBlocks(@Nullable Screen parent, List<T> items, int width, int height, Consumer<T> callback){
 		return new ChooseItemScreen(parent, items, Block::asItem, BuiltInRegistries.BLOCK::getKey, block->block.getName().getString(), width, height, callback);

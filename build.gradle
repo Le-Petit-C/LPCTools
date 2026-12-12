@@ -8,7 +8,21 @@ test {
 	failOnNoDiscoveredTests = false
 }
 
-project.mod_version = mod_version_prefix + mod_version_suffix
+// Get short git commit hash (e.g. "a1b2c3d"), returns "unknown" if git unavailable
+def gitHash = {
+	try {
+		def hash = "git rev-parse --short=8 HEAD".execute().text.trim()
+		return hash.isEmpty() ? "unknown" : hash
+	} catch (Throwable ignored) {
+		return "unknown"
+	}
+}
+
+def gitSuffix = project.hasProperty('append_git_hash') && append_git_hash.toBoolean() \
+	? "+" + gitHash() \
+	: ""
+
+project.mod_version = mod_version_prefix + mod_version_suffix + gitSuffix
 
 group = project.maven_group
 
@@ -58,6 +72,13 @@ loom {
 	accessWidenerPath = file("src/client/resources/lpctools.accesswidener")
 }
 
+// 开发运行时无条件启用断言（-ea）。
+// 曾经按 task.debug 判断"是否 Debug 模式"，但 IDE 的 Debug 不会给任务传 --debug-jvm，
+// 于是 -ea 从未生效（崩溃报告的 JVM Flags 里只有 -XX:StackShadowPages）。
+// -ea 只是启动参数，发布出去的 jar 不受影响。
+tasks.named('runClient') { jvmArgs '-ea' }
+tasks.named('runServer') { jvmArgs '-ea' }
+
 dependencies {
 
 	// To change the versions see the gradle.properties file
@@ -73,11 +94,11 @@ dependencies {
 
 	// Suggested mods
 	compileOnly "maven.modrinth:minihud:${project.minihud_version}"
-	runtimeOnly "maven.modrinth:minihud:${project.minihud_version}"
+	// runtimeOnly "maven.modrinth:minihud:${project.minihud_version}"
 	compileOnly "maven.modrinth:litematica:${project.litematica_version}"
-	runtimeOnly "maven.modrinth:litematica:${project.litematica_version}"
+	// runtimeOnly "maven.modrinth:litematica:${project.litematica_version}"
 	compileOnly "maven.modrinth:tweakeroo:${project.tweakeroo_version}"
-	runtimeOnly "maven.modrinth:tweakeroo:${project.tweakeroo_version}"
+	// runtimeOnly "maven.modrinth:tweakeroo:${project.tweakeroo_version}"
 
 	// Test mods
 	// compileOnly "maven.modrinth:fabric-permissions-api:${project.fabric_permissions_api_version}"
@@ -89,11 +110,11 @@ dependencies {
 	// compileOnly "maven.modrinth:spark:${project.spark_version}"
 	runtimeOnly "maven.modrinth:spark:${project.spark_version}"
 	// compileOnly "maven.modrinth:sodium:${project.sodium_version}"
-	runtimeOnly "maven.modrinth:sodium:${project.sodium_version}"
+	// runtimeOnly "maven.modrinth:sodium:${project.sodium_version}"
 	// compileOnly "maven.modrinth:iris:${project.iris_version}"
-	runtimeOnly "maven.modrinth:iris:${project.iris_version}"
+	// runtimeOnly "maven.modrinth:iris:${project.iris_version}"
 	// compileOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
-	runtimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
+	// runtimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
 	compileOnly "net.lenni0451:Reflect:${project.reflect_version}"
 	runtimeOnly "net.lenni0451:Reflect:${project.reflect_version}"
 	// compileOnly "maven.modrinth:viafabricplus:${project.viafabricplus_version}"

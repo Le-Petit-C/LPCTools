@@ -2,6 +2,7 @@ package lpctools.script.suppliers.ControlFlowIssue;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import lpctools.util.HandRestock;
@@ -21,7 +22,7 @@ public class TryRestock extends AbstractSupplierWithTypeDeterminedSubSuppliers i
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ControlFlowIssue>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledItemSupplier = targetItem.get().compileCheckedNotNull(environment);
 		var compiledBooleanSupplier = offhand.get().compileCheckedNotNull(environment);
 		return map->{
