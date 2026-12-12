@@ -16,6 +16,7 @@ import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -59,7 +60,7 @@ public class RenderInstance implements QuietAutoCloseable {
 			true, ImmutableSet.of()));
 	}
 
-	public void render() {
+	public void render(@Nullable RenderPass givenPass) {
 		// 第一件事就是收掉本帧的走树：它不依赖 context，也不该被后面的任何早退绕过，
 		// 否则 prepareMarker 会被留到下一帧的 startPrepare 才处理（形状改动晚一帧生效）。
 		joinPrepare();
@@ -68,53 +69,62 @@ public class RenderInstance implements QuietAutoCloseable {
 		if(context == null) return;
 		Vec3 camPos = context.camera().pos;
 
-		// 1) 先把异步准备好的收尾任务在主线程执行掉：它们会往 encoder 里写顶点/索引缓冲，
-		//    或者在分裂完成后把新节点换进树里，所以必须早于本次绘制。
-		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-		for(Consumer<CommandEncoder> task = pendingEncoderTasks.poll(); task != null; task = pendingEncoderTasks.poll())
-			task.accept(encoder);
-
-		// 2) 根节点按 L1 距离由远到近排序：整体绘制顺序也必须是曼哈顿序，
-		//    否则“八分区内顺序不变”的性质在 region 这一层就不成立了。
+		// TODO sort 放进异步任务中
 		sortedRoots.clear();
 		for(OctreeNode root : renderOctrees.values())
 			if(root != null) sortedRoots.add(root);
 		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, camPos), manhattanToBox(a, camPos)));
 
-		// 3) 一整帧共用一个 RenderPass，但 DynamicTransforms 必须每个根节点重写一次：
-		//    顶点是相对各自 root 的 basePoint 存的，所以每画一个 root 就要换一次偏移。
-		//    （basePoint 按 region 固定，局部坐标被限制在一个 region 内，float 精度足够）
+		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrixCopy();
+		if(givenPass != null) {
+			drawRoots(givenPass, camPos, modelViewMatrix);
+			return;
+		}
+
+		// 3) 一整帧共用一个 RenderPass（自己创建时）
 		var fb = context.fb();
 		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
 		GpuTextureView depthAttachmentView = fb.hasDepth() ? fb.getDepthTextureView() : null;
-		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrixCopy();
-		try (RenderPass renderPass = encoder.createRenderPass(
+		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 			renderPassLabel, colorAttachmentView, Optional.empty(), depthAttachmentView, OptionalDouble.empty())) {
-			renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderOption.pipeline()));
-			RenderSystem.bindDefaultUniforms(renderPass);
-			for(var extraBindings : renderOption.extraBindings())
-				extraBindings.bindExtra(renderPass);
-			for(OctreeNode root : sortedRoots) {
-				Vec3 basePoint = root.basePoint();
-				// 注意：DynamicUniforms.writeUniform 会把上一次写入的 Transform 缓存下来做去重，
-				// 而 Transform 里存的是我们传进去的**引用**（record 不做防御性拷贝）。
-				// 如果这里复用会被后续修改的临时矩阵/向量，第二次写入时缓存项的引用内容已经变成
-				// 新值，equals 会误判为“相同”，从而直接沿用到上一个 root 的 uniform——
-				// 表现就是所有 root 都用第一个 root 的变换。所以每次都必须传新对象。
-				Vector3f modelOffset = new Vector3f(
-					(float)(basePoint.x - camPos.x),
-					(float)(basePoint.y - camPos.y),
-					(float)(basePoint.z - camPos.z));
-				Matrix4f rootModelView = new Matrix4f(modelViewMatrix);
-				if(renderOption.modelOffsetOntoMatrix()) {
-					rootModelView.translate(modelOffset);
-					modelOffset.set(0, 0, 0);
-				}
-				GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
-					.writeTransform(rootModelView, unitColor, modelOffset, identityMatrix);
-				renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-				root.render(renderPass, camPos);
+			drawRoots(renderPass, camPos, modelViewMatrix);
+		}
+	}
+
+	/** 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用 */
+	public void flushEncoderTasks(CommandEncoder encoder) {
+		for(Consumer<CommandEncoder> task = pendingEncoderTasks.poll(); task != null; task = pendingEncoderTasks.poll())
+			task.accept(encoder);
+	}
+
+	/** 在给定 pass 里按顺序画所有根节点 */
+	private void drawRoots(RenderPass renderPass, Vec3 camPos, Matrix4f modelViewMatrix) {
+		// 借来的 pass 可能还留着 vanilla 之前设置过的裁剪框（自己新建的没这个问题），先清掉
+		renderPass.disableScissor();
+		renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderOption.pipeline()));
+		RenderSystem.bindDefaultUniforms(renderPass);
+		for(var extraBindings : renderOption.extraBindings())
+			extraBindings.bindExtra(renderPass);
+		for(OctreeNode root : sortedRoots) {
+			Vec3 basePoint = root.basePoint();
+			// 注意：DynamicUniforms.writeUniform 会把上一次写入的 Transform 缓存下来做去重，
+			// 而 Transform 里存的是我们传进去的**引用**（record 不做防御性拷贝）。
+			// 如果这里复用会被后续修改的临时矩阵/向量，第二次写入时缓存项的引用内容已经变成
+			// 新值，equals 会误判为“相同”，从而直接沿用到上一个 root 的 uniform——
+			// 表现就是所有 root 都用第一个 root 的变换。所以每次都必须传新对象。
+			Vector3f modelOffset = new Vector3f(
+				(float)(basePoint.x - camPos.x),
+				(float)(basePoint.y - camPos.y),
+				(float)(basePoint.z - camPos.z));
+			Matrix4f rootModelView = new Matrix4f(modelViewMatrix);
+			if(renderOption.modelOffsetOntoMatrix()) {
+				rootModelView.translate(modelOffset);
+				modelOffset.set(0, 0, 0);
 			}
+			GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
+				.writeTransform(rootModelView, unitColor, modelOffset, identityMatrix);
+			renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+			root.render(renderPass, camPos);
 		}
 	}
 

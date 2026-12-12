@@ -28,6 +28,7 @@
     "MASAMixins.GuiListBaseMixin",
     "MASAMixins.WidgetListConfigOptionsMixin",
     "ModMenuMixin.ModsScreenMixin",
+    "render.FrontendCommandEncoderMixin",
     "tools.blockBreakRestriction.ClientPlayerInteractionManagerMixin",
     "tools.furnaceMaintainer.ClientPlayerInteractionManagerMixin",
     "TweakerooMixin.GuiConfigsMixin",

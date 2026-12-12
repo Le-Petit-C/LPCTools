@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.render.instance;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
@@ -41,6 +42,13 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 		while(completedAsyncTasks.poll() instanceof CompletedAsyncTask task) {
 			task.instance().enqueueEncoderTask(task.task());
 			--submittedTaskCount;
+		}
+		// 顶点/索引缓冲的上传只能在没有 render pass 打开时做，而这个时机（本帧渲染完成、提交之后）
+		// 正好合适：既不在帧首挤占时间，又比下一帧的 PRE_MAIN 更早，不会多出一帧延迟
+		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		for(RenderTiming timing : RenderTiming.values()) {
+			for(RenderInstance instance : timing.runner())
+				instance.flushEncoderTasks(encoder);
 		}
 	}
 

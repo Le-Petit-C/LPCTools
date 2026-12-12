@@ -5,6 +5,7 @@ import lpctools.lpcfymasaapi.UnregistrableRegistry;
 import lpctools.lpcfymasaapi.UnregistrableRegistryBase;
 import lpctools.lpcfymasaapi.interfaces.IUnregistrableRegistryBase;
 import lpctools.lpcfymasaapi.render.instance.RenderInstance;
+import lpctools.lpcfymasaapi.render.instance.RenderPassTracker;
 
 import java.util.function.Function;
 
@@ -23,5 +24,5 @@ public enum RenderTiming implements IUnregistrableRegistryBase<Iterable<RenderIn
 	@Override public boolean register(RenderInstance instance, boolean register) { return registry.register(instance, register); }
 	@Override public boolean isEmpty() { return registry.isEmpty(); }
 	@Override public Iterable<RenderInstance> runner() { return registry.runner(); }
-	private void forEachRender() { runner().forEach(RenderInstance::render); }
+	private void forEachRender() { runner().forEach(renderInstance -> renderInstance.render(RenderPassTracker.current())); }
 }
