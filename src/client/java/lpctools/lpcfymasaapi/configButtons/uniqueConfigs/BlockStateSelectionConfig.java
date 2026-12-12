@@ -1,7 +1,6 @@
 package lpctools.lpcfymasaapi.configButtons.uniqueConfigs;
 
 import com.google.gson.JsonElement;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
@@ -21,7 +20,7 @@ public class BlockStateSelectionConfig extends LPCUniqueConfigBase implements Si
 		this.selection = this.defaultValue = defaultValue;
 	}
 	@Override public void getButtonOptions(ButtonOptionArrayList res) {
-		res.add(-1, (IButtonActionListener) null, null, (x, y, w, h, key, listener, consumer, reset)->
+		res.add(-1, (IButtonActionListenHandler) null, null, (x, y, w, h, _, _, consumer, _)->
 			consumer.addButton(new BlockStateSelectionButton(selection, x + w / 2, y + h / 2, selection.buildHoverStrings()), null));
 		res.add(1, (_, _)-> chooseState(), () -> selection.name().getString(), buttonGenericAllocator);
 	}
