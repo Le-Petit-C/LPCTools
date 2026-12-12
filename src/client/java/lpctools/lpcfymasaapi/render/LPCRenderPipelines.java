@@ -134,10 +134,11 @@ public class LPCRenderPipelines {
 				POSITION_COLOR_TRANSLUCENT,
 				POSITION_COLOR_MASA_NO_DEPTH,
 				POSITION_COLOR_MASA_LEQUAL_DEPTH,
-				POSITION_COLOR_MASA,
-				DEBUG_LINES_TRANSLUCENT_NO_DEPTH,
-				DEBUG_LINES_TRANSLUCENT_LEQUAL_DEPTH,
-				DEBUG_LINES_TRANSLUCENT
+				POSITION_COLOR_MASA
+				// 不能直接复用 malilib 的 DEBUG_LINES_* 管线：它们的顶点格式是 POSITION_COLOR（16 字节），
+				// 而 Line 类形状用的是 PositionColorLineWidthVertex（20 字节）。缓存命中就不会走
+				// buildPositionColorPipeline，顶点格式也就改不掉，于是顶点数据错位并最终 BufferOverflow。
+				// 让 isLine 的组合都经由 buildPositionColorPipeline 构建（同样的 snippet，格式换成 LINE_WIDTH）。
 			);
 		}
 
@@ -155,6 +156,10 @@ public class LPCRenderPipelines {
 			return RenderPipeline.builder(
 				translucentBlend ? (isLine ? DEBUG_LINES_TRANSLUCENT_STAGE : POSITION_COLOR_TRANSLUCENT_STAGE)
 					: (isLine ? DEBUG_LINES_STAGE : POSITION_COLOR_MASA_STAGE))
+				// Line 类形状用的是 PositionColorLineWidthVertex（12+4+4 = 20 字节），而 vanilla 的
+				// DEBUG_LINES_* stage 是 POSITION_COLOR（16 字节），少了 LineWidth 那 4 字节。
+				// 不覆盖的话 sizePerVertex 会是 16，每个顶点多写 4 字节，顶点数据错位并最终 BufferOverflow。
+				.withVertexBinding(0, isLine ? DefaultVertexFormat.POSITION_COLOR_LINE_WIDTH : DefaultVertexFormat.POSITION_COLOR)
 				.withCull(cull)
 				.withDepthStencilState(new DepthStencilState(depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, depthWrite, offsetMode.depthBiasScaleFactor(), offsetMode.depthBiasConstant()))
 				.withLocation(getLocationId(isLine, translucentBlend, depthTest, depthWrite, offsetMode, cull))

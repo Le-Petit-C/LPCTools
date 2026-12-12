@@ -4,6 +4,7 @@ import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.MutableAABB;
 import lpctools.util.inGame.InGameManager;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Contract;
@@ -25,7 +26,6 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import static lpctools.debugs.DebugConfigs.*;
 import static lpctools.generic.GenericConfigs.*;
-import static lpctools.generic.GenericData.*;
 import static lpctools.util.DataUtils.*;
 
 public class GenericUtils {
@@ -85,7 +85,7 @@ public class GenericUtils {
         return future;
     }
 
-    public static Executor getExecutor() { return useIndependentThreadPool.getBooleanValue() ? threadPool : CompletableFuture.completedFuture(null).defaultExecutor(); }
+    public static Executor getExecutor() { return Util.backgroundExecutor(); }
     public static CompletableFuture<Void> runAsync(Runnable runnable) {
         return asyncTest(CompletableFuture.runAsync(runnable, getExecutor()));
     }
