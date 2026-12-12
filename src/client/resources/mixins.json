@@ -50,6 +50,8 @@
     "accessors.MinecraftAccessor",
     "accessors.MouseHandlerAccessor",
     "accessors.MultiPlayerGameModeAccessor",
+    "accessors.StateHolderAccessor",
+    "accessors.implementations.StateHolderMixin",
     "debug.ConnectionMixin",
     "events.AbstractContainerMenuMixin",
     "events.ClientboundLevelChunkWithLightPacketMixin",
