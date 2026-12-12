@@ -1,10 +1,10 @@
 package lpctools.lpcfymasaapi.screen;
 
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.UnmodifiableIterator;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import fi.dy.masa.malilib.render.GuiContext;
+import lpctools.util.RenderUtils;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -45,9 +45,6 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 
 	/**
 	 * 遍历这个选择涵盖的所有方块状态。
-	 *
-	 * <p>给“把多个选择并成一个集合”的场合用（例如 {@code BlockStateSelectionListConfig}），
-	 * 也可以用 {@link #test(BlockState)} 做单次快速判断；两者语义一致。</p>
 	 *
 	 * <p>做成遍历而不是返回集合，是为了不物化中间结果：标签可以直接顺着标签成员的
 	 * {@code getPossibleStates()} 迭代，方块可以只交出自己的状态表。</p>
@@ -142,7 +139,7 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 		@Override public void forAllStates(Consumer<BlockState> consumer) { consumer.accept(state); }
 		@Override public Component name() { return state.getBlock().getName(); }
 		@Override public String serializeToString() { return BlockStateParser.serialize(state); }
-		@Override public void render(GuiContext context, int x, int y) { BlockStateIcons.render(context, x, y, state); }
+		@Override public void render(GuiContext context, int x, int y) { RenderUtils.renderBlockState(context, state, x, y); }
 		@Override public List<String> buildHoverStrings() {
 			ArrayList<String> res = new ArrayList<>();
 			res.add(name().getString());
@@ -167,7 +164,7 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 		}
 		@Override public Component name() { return block.getName(); }
 		@Override public String serializeToString() { return BuiltInRegistries.BLOCK.getKey(block).toString(); }
-		@Override public void render(GuiContext context, int x, int y) { BlockStateIcons.render(context, x, y, block.defaultBlockState()); }
+		@Override public void render(GuiContext context, int x, int y) { RenderUtils.renderBlockState(context, block.defaultBlockState(), x, y); }
 	}
 
 	/** 某个方块标签下的所有状态；图标按当前标签成员轮播，成员变了会自动跟着变 */
@@ -183,8 +180,7 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 			// 成员多时趋近 250ms（不闪），成员少时略放慢
 			int n = icons.size();
 			double interval = 250 * (1 + (1 + 3) * 7.0 / (n + 3));
-			BlockStateIcons.render(context, x, y,
-				icons.get(Math.floorMod(Math.round(System.currentTimeMillis() / interval), n)));
+			RenderUtils.renderBlockState(context, icons.get(Math.floorMod(Math.round(System.currentTimeMillis() / interval), n)), x, y);
 		}
 
 		@Override public List<String> buildHoverStrings() {
@@ -229,7 +225,7 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 				return result.toString();
 			}
 
-			@Override public void render(GuiContext context, int x, int y) { BlockStateIcons.render(context, x, y, symbol); }
+			@Override public void render(GuiContext context, int x, int y) { RenderUtils.renderBlockState(context, symbol, x, y); }
 
 			@Override public List<String> buildHoverStrings() {
 				ArrayList<String> res = new ArrayList<>();
