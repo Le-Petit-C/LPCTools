@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Iterable;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.network.chat.Component;
@@ -18,7 +19,7 @@ public class IterableFromArray extends AbstractSupplierWithTypeDeterminedSubSupp
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ObjectIterable>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledArraySupplier = array.get().compileCheckedNotNull(environment);
 		return map->ObjectIterable.of(compiledArraySupplier.scriptApply(map));
 	}

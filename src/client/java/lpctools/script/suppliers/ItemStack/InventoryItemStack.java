@@ -2,6 +2,7 @@ package lpctools.script.suppliers.ItemStack;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractSupplierWithTypeDeterminedSubSuppliers;
 import net.minecraft.client.Minecraft;
@@ -20,7 +21,7 @@ public class InventoryItemStack extends AbstractSupplierWithTypeDeterminedSubSup
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<ItemStack>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var compiledIndexSupplier = compileCheckedInteger(index.get(), environment);
 		return map->{
 			if(Minecraft.getInstance().player instanceof LocalPlayer player){

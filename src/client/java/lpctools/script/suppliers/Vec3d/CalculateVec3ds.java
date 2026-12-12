@@ -2,6 +2,7 @@ package lpctools.script.suppliers.Vec3d;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.runtimeInterfaces.ScriptNotNullSupplier;
 import lpctools.script.suppliers.AbstractOperatorResultSupplier;
 import lpctools.util.operatorUtils.Operators;
@@ -21,7 +22,7 @@ public class CalculateVec3ds extends AbstractOperatorResultSupplier<Operators.Ve
 	@Override protected SupplierStorage<?>[] getSubSuppliers() {return subSuppliers;}
 	
 	@Override public @NotNull ScriptNotNullSupplier<Vec3>
-	compileNotNull(CompileEnvironment environment) {
+	compileNotNull(CompileEnvironment environment) throws ScriptCompileException {
 		var vec1Supplier = vec1.get().compileCheckedNotNull(environment);
 		var sign = operatorSign;
 		var vec2Supplier = vec2.get().compileCheckedNotNull(environment);

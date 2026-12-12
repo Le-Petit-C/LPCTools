@@ -1,5 +1,6 @@
 package lpctools.script.editScreen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fi.dy.masa.malilib.gui.*;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
@@ -67,7 +68,7 @@ public class ScriptEditScreen extends GuiConfigsBase {
 		super(0, 0, "lpctools", null, "lpctools.script.editScreen.title");
 		this.script = script;
 	}
-	
+
 	@Override public @Nullable WidgetListConfigOptions getListWidget() {return super.getListWidget();}
 	
 	private @NotNull ScriptWithSubScriptDisplayWidget getRootDisplayWidget(){
@@ -86,10 +87,16 @@ public class ScriptEditScreen extends GuiConfigsBase {
 		scriptFocused = element;
 		if (element != null) element.setFocused(true);
 	}
-	
+
 	public @Nullable GuiEventListener getScriptFocused(){return scriptFocused;}
 	
 	@Override public boolean mouseClicked(@NonNull MouseButtonEvent click, boolean doubleClick) {
+		if(activeKeybindButton != null){
+			double listeningX = calcFixedX(click.x());
+			double listeningY = calcFixedY(click.y());
+			if(activeKeybindButton.onMouseClicked(new MouseButtonEvent(listeningX, listeningY, click.buttonInfo()), doubleClick))
+				return true;
+		}
 		if(super.mouseClicked(click, doubleClick)) {
 			setScriptFocused(null);
 			return true;
@@ -102,7 +109,7 @@ public class ScriptEditScreen extends GuiConfigsBase {
 				return true;
 		}
 		setScriptFocused(null);
-		if (click.button() == 0) {
+		if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			if(widget != null){
 				int mx = (int)Math.floor(fixedMouseX), my = (int)Math.floor(fixedMouseY);
 				MouseButtonEvent mclick = new MouseButtonEvent(mx, my, click.buttonInfo());
@@ -198,11 +205,11 @@ public class ScriptEditScreen extends GuiConfigsBase {
 	@Override public boolean mouseReleased(MouseButtonEvent click) {
 		double fixedMouseX = calcFixedX(click.x());
 		double fixedMouseY = calcFixedY(click.y());
-		if (holdingScreenBackground != null && click.button() == 0) {
+		if (holdingScreenBackground != null && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			holdingScreenBackground = null;
 			return true;
 		}
-		if(scriptHoldingData != null && click.button() == 0) {
+		if(scriptHoldingData != null && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			scriptHoldingData = null;
 			return true;
 		}
@@ -381,7 +388,7 @@ public class ScriptEditScreen extends GuiConfigsBase {
 		if(!isHoverTextDisplayKeyPressed()) return;
 		hoveredRenderer.tryRender(context);
 	}
-	
+
 	@Override public List<ConfigOptionWrapper> getConfigs() {return List.of();}
 	@Override public boolean isPauseScreen() {
 		var parent = getParent();

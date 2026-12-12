@@ -5,24 +5,23 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigListOptionListConfigEx;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.RangeLimitConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.*;
-import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BooleanHotkeyThirdListConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigList;
+import lpctools.lpcfymasaapi.screen.BlockStateSelection;
 import lpctools.mixin.client.accessors.SpriteContentsAccessor;
-import lpctools.tools.ToolConfigs;
+import lpctools.tools.ToolUtils;
+import lpctools.tools.ToolWithRunnerConfig;
 import lpctools.util.DataUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.apache.commons.lang3.mutable.MutableInt;
 
 import java.awt.*;
-import java.util.function.ToIntFunction;
 
 import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
-import static lpctools.tools.ToolUtils.*;
 import static lpctools.tools.slightXRay.SlightXRayData.*;
-import static lpctools.util.DataUtils.*;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
@@ -30,25 +29,34 @@ import com.mojang.blaze3d.platform.NativeImage;
 //  bug:开着SlightXRay同时渲染范围限制有效，此时进入世界时会有一些期望的范围外的方块被标注
 //  暂时不知道如何修复
 public class SlightXRay{
-    public static final BooleanHotkeyThirdListConfig SXConfig = new BooleanHotkeyThirdListConfig(ToolConfigs.toolConfigs, "SX", SlightXRay::switchChanged);
-    public static final ColoredBlockListConfig XRayBlocksConfig = new ColoredBlockListConfig(SXConfig, "XRayBlocks");
-    static {setLPCToolsToggleText(SXConfig);}
+    public static final ToolWithRunnerConfig<SlightXRayRunner> SXConfig = ToolUtils.configBuilder("SX").withToolRunner(SlightXRayRunner::new).build();
     static {listStack.push(SXConfig);}
-    public static final ConfigListOptionListConfigEx<ToIntFunction<Block>> defaultColorMethod = addConfigListOptionListConfigEx("defaultColorMethod", XRayBlocksConfig::updateDefaultColor);
-    public static final ILPCConfigList byTextureColor = defaultColorMethod.addList("byTextureColor", SlightXRay::getColorByTextureColor);
+    public static final ColoredBlockStateListConfig XRayBlocksConfig = addConfigEx(l->new ColoredBlockStateListConfig(l, "XRayBlocks"));
+    public static final ConfigListOptionListConfigEx<DefaultColorMethod> defaultColorMethod = addConfigListOptionListConfigEx("defaultColorMethod", XRayBlocksConfig::updateDefaultColor);
+    public static final ILPCConfigList byTextureColor = defaultColorMethod.addList("byTextureColor", new DefaultColorMethod() {
+        @Override public int getStateColor(BlockState state) { return getColorByTextureColor(state); }
+        @Override public int getSelectionColor(BlockStateSelection selection) { return getColorByTextureColor(selection); }
+    });
     public static final IntegerConfig defaultAlpha = addIntegerConfig(byTextureColor, "defaultAlpha", 127, 0, 255, XRayBlocksConfig::updateDefaultColor);
     public static final DoubleConfig saturationDelta = addDoubleConfig(byTextureColor, "saturationDelta", 1, -5, 5, XRayBlocksConfig::updateDefaultColor);
     public static final DoubleConfig brightnessDelta = addDoubleConfig(byTextureColor, "brightnessDelta", 1, -5, 5, XRayBlocksConfig::updateDefaultColor);
-    public static final ILPCConfigList byDefaultColor = defaultColorMethod.addList("byDefaultColor", SlightXRay::getColorByDefaultColor);
+    public static final ILPCConfigList byDefaultColor = defaultColorMethod.addList("byDefaultColor", new DefaultColorMethod() {
+        @Override public int getStateColor(BlockState state) { return getColorByDefaultColor(); }
+        @Override public int getSelectionColor(BlockStateSelection selection) { return getColorByDefaultColor(); }
+    });
     public static final ColorConfig defaultColor = addColorConfig(byDefaultColor, "defaultColor", new Color4f(0.5f, 0.5f, 1.0f, 0.5f), XRayBlocksConfig::updateDefaultColor);
-    static {addConfig(XRayBlocksConfig);}
-    public static final BooleanConfig useCullFace = addBooleanConfig("useCullFace", true, dataApplyCallback(DataInstance::updateUseCullFace));
+    public static final BooleanConfig useCullFace = addBooleanConfig("useCullFace", true, SXConfig.runnerApplyCallback(SlightXRayRunner::updateUseCullFace));
     public static final RangeLimitConfig displayRange = addRangeLimitConfig();
-    static {displayRange.setValueChangeCallback(dataApplyCallback(DataInstance::updateRangeLimit));}
+    static {displayRange.setValueChangeCallback(SXConfig.runnerApplyCallback(SlightXRayRunner::updateRangeLimit));}
     static {listStack.pop();}
     static {
-        defaultXRayBlocks.forEach(block->XRayBlocksConfig.allocateAndAddConfig().setBlock(block));
+        defaultXRaySelections.forEach(selection->XRayBlocksConfig.allocateAndAddConfig().setSelection(selection));
         XRayBlocksConfig.setCurrentAsDefault(false);
+    }
+
+    public interface DefaultColorMethod {
+        int getStateColor(BlockState state);
+        int getSelectionColor(BlockStateSelection selection);
     }
     
     private static boolean needRefreshXRayBlocks = true;
@@ -59,15 +67,14 @@ public class SlightXRay{
         if (Math.abs(x) > 1) throw new IllegalArgumentException("atanh: input value out of bound [-1, 1]");
         return 0.5 * Math.log((1 + x) / (1 - x));
     }
-    
-    private static int getColorByTextureColor(Block block) {
+
+    private static int getColorByTextureColor(BlockState state) {
         int alphaMask = defaultAlpha.getAsInt() << 24;
         try{ // TODO: 延迟获取颜色（应该等到材质包加载完成之后。。。），否则会引发一大堆NullPointerException
-            BlockStateModel model = Minecraft.getInstance().getBlockRenderer()
-                .getBlockModel(block.defaultBlockState());
-            TextureAtlasSprite particleSprite = model.particleIcon();
+            BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
             float r = 0, g = 0, b = 0;
             float t = 0;
+            TextureAtlasSprite particleSprite = model.particleMaterial().sprite();
             for(NativeImage image : ((SpriteContentsAccessor)particleSprite.contents()).getByMipLevel()){
                 for(int color : image.getPixels()){
                     float k = (color >>> 24) / 255.0f;
@@ -77,6 +84,7 @@ public class SlightXRay{
                     t += k;
                 }
             }
+
             if(t == 0) return alphaMask;
             int ri = Math.round(r / t);
             int gi = Math.round(g / t);
@@ -88,40 +96,58 @@ public class SlightXRay{
         }
         catch (Exception e){return alphaMask;}
     }
-    private static int getColorByDefaultColor(Block block){return DataUtils.swapRedBlue(defaultColor.getIntegerValue());}
+    
+    private static int getColorByTextureColor(BlockStateSelection block) {
+        int alphaMask = defaultAlpha.getAsInt() << 24;
+        try{ // TODO: 延迟获取颜色（应该等到材质包加载完成之后。。。），否则会引发一大堆NullPointerException
+            BlockStateModelSet modelSet = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+            float[] colorVal = new float[4];
+            block.forAllStates(state -> {
+                BlockStateModel model = modelSet.get(state);
+                TextureAtlasSprite particleSprite = model.particleMaterial().sprite();
+                for(NativeImage image : ((SpriteContentsAccessor)particleSprite.contents()).getByMipLevel()){
+                    for(int color : image.getPixels()){
+                        float k = (color >>> 24) / 255.0f;
+                        colorVal[0] += (color & 0xff) * k;
+                        colorVal[1] += ((color >>> 8) & 0xff) * k;
+                        colorVal[2] += ((color >>> 16) & 0xff) * k;
+                        colorVal[3] += k;
+                    }
+                }
+            });
+
+            if(colorVal[3] == 0) return alphaMask;
+            int ri = Math.round(colorVal[0] / colorVal[3]);
+            int gi = Math.round(colorVal[1] / colorVal[3]);
+            int bi = Math.round(colorVal[2] / colorVal[3]);
+            float[] hsb = Color.RGBtoHSB(ri, gi, bi, new float[3]);
+            hsb[1] = (float) Math.tanh(atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[2] = (float) Math.tanh(atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
+            return (Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0x00ffffff) | alphaMask;
+        }
+        catch (Exception e){return alphaMask;}
+    }
+    private static int getColorByDefaultColor(){return DataUtils.swapRedBlue(defaultColor.getIntegerValue());}
 
     public static void tryRefreshXRayBlocks(){
         if(!needRefreshXRayBlocks) return;
         needRefreshXRayBlocks = false;
-        Object2IntOpenHashMap<Block> newBlocks = new Object2IntOpenHashMap<>();
+        Object2IntOpenHashMap<BlockState> newStates = new Object2IntOpenHashMap<>();
         XRayBlocksConfig.iterateConfigs().forEach(c->{
-            var block = c.getBlock();
-            if(newBlocks.containsKey(block)) clientMessage(String.format("§eWarning: Repeat block \"%s\"", block.getName()), false);
-            else newBlocks.put(block, DataUtils.swapRedBlue(c.getColor().getIntValue()));
+            var selection = c.getSelection();
+            selection.forAllStates(state -> newStates.put(state, DataUtils.swapRedBlue(c.getStateColor(state).getIntValue())));
         });
-        if(XRayBlocks.keySet().equals(newBlocks.keySet())) {
-            for(var block : newBlocks.object2IntEntrySet())
-                XRayBlocks.get(block.getKey()).setValue(block.getIntValue());
-            if(dataInstance != null) dataInstance.refreshColor();
+        if(XRayBlocks.keySet().equals(newStates.keySet())) {
+            for(var state : newStates.object2IntEntrySet())
+                XRayBlocks.get(state.getKey()).setValue(state.getIntValue());
+            SXConfig.applyToRunnerIfPresent(SlightXRayRunner::refreshColor);
         }
         else {
             XRayBlocks.clear();
-            for(var entry : newBlocks.object2IntEntrySet())
+            for(var entry : newStates.object2IntEntrySet())
                 XRayBlocks.put(entry.getKey(), new MutableInt(entry.getIntValue()));
             recordedXRayBlocks = null;
-            if (dataInstance != null) dataInstance.resetData();
-        }
-    }
-    private static void switchChanged() {
-        if(SXConfig.getBooleanValue()){
-            if(dataInstance == null)
-                dataInstance = new DataInstance();
-        }
-        else {
-            if(dataInstance != null) {
-                dataInstance.close();
-                dataInstance = null;
-            }
+            SXConfig.applyToRunnerIfPresent(SlightXRayRunner::resetData);
         }
     }
 }

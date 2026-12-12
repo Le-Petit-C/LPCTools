@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.PositionColorLineWidthVertex;
+import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 import org.joml.Vector3d;
 
 public class Line extends PositionedShape<PositionColorLineWidthVertex> {

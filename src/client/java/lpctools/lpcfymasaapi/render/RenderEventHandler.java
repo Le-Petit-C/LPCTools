@@ -23,9 +23,9 @@ public class RenderEventHandler {
 	/** 以{@link fi.dy.masa.malilib.event.RenderEventHandler#runRenderWorldPreWeather}为基础进行的修改 */
 	@SuppressWarnings("UnstableApiUsage") @ApiStatus.Internal
 	public static void runRenderWorldPreMain(Matrix4f posMatrix, Matrix4f projMatrix, @SuppressWarnings("unused") Minecraft mc,
-											 FrameGraphBuilder frameGraphBuilder, LevelTargetBundle fbSet,
-											 Frustum frustum, Camera camera, RenderBuffers buffers,
-											 ProfilerFiller profiler) {
+	                                         FrameGraphBuilder frameGraphBuilder, LevelTargetBundle fbSet,
+	                                         Frustum frustum, Camera camera, RenderBuffers buffers,
+	                                         ProfilerFiller profiler) {
 		profiler.push(preMainProfilerString);
 		if (!Registries.PRE_MAIN.isEmpty()) {
 			FramePass pass = frameGraphBuilder.addPass(preMainProfilerString);
@@ -35,7 +35,9 @@ public class RenderEventHandler {
 				GpuBufferSlice fog = RenderSystem.getShaderFog();
 				RenderTarget fb = handleMain.get();
 				Registries.PRE_MAIN.runner().onRenderWorldPreMain(new Registries.MASAWorldRenderContext(fb, posMatrix, projMatrix, frustum, camera, buffers, profiler));
-				RenderSystem.setShaderFog(fog);
+				if (fog != null) {
+					RenderSystem.setShaderFog(fog);
+				}
 			});
 			if (!Registries.PRE_MAIN.isEmpty())
 				pass.disableCulling();

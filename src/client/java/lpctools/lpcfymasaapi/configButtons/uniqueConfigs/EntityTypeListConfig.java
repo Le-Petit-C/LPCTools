@@ -4,14 +4,25 @@ import com.google.common.collect.ImmutableSet;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 public class EntityTypeListConfig extends ConfigListConfig<EntityTypeConfig>{
 	protected @NotNull ImmutableSet<EntityType<?>> entityTypes = ImmutableSet.of();
 	private boolean suppressValueChanged = false;
 	public EntityTypeListConfig(@NotNull ILPCConfigReadable parent, @NotNull String nameKey, @Nullable ILPCValueChangeCallback callback) {
-		super(parent, nameKey, config->new EntityTypeConfig(config, "entity", EntityType.PLAYER, config::onValueChanged), callback);
+		this(parent, nameKey, List.of(), callback);
+	}
+	public EntityTypeListConfig(@NotNull ILPCConfigReadable parent, @NotNull String nameKey,
+							   @NotNull List<? extends EntityType<?>> defaultEntityTypes,
+							   @Nullable ILPCValueChangeCallback callback) {
+		super(parent, nameKey, config->new EntityTypeConfig(config, "entity",
+			defaultEntityTypes.isEmpty() ? EntityType.PLAYER : defaultEntityTypes.getFirst(), config::onValueChanged), callback);
+		for(var entityType : defaultEntityTypes) allocateAndAddConfig().setEntityType(entityType);
+		setCurrentAsDefault(true);
 	}
 	
 	public boolean contains(EntityType<?> type){return entityTypes.contains(type);}

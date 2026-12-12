@@ -48,3 +48,7 @@ replay_*.log
 /logs/
 /.profileconfig.json
 /helpfulFiles/
+/remappedSrc/
+/docs/
+/temp/
+/src/test/java/lpctools/ignore/

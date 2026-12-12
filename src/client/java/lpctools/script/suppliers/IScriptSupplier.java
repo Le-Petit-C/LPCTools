@@ -2,6 +2,7 @@ package lpctools.script.suppliers;
 
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScript;
+import lpctools.script.exceptions.ScriptCompileException;
 import lpctools.script.exceptions.ScriptRuntimeException;
 import lpctools.script.runtimeInterfaces.*;
 import net.minecraft.network.chat.Component;
@@ -18,10 +19,10 @@ public interface IScriptSupplier<T> extends IScript {
 	
 	Class<? extends T> getSuppliedClass();
 	@NotNull ScriptNullableSupplier<T>
-	compile(CompileEnvironment environment);
+	compile(CompileEnvironment environment) throws ScriptCompileException;
 	
 	@NotNull default ScriptNotNullSupplier<T>
-	compileCheckedNotNull(CompileEnvironment variableMap){
+	compileCheckedNotNull(CompileEnvironment variableMap) throws ScriptCompileException {
 		if(this instanceof IScriptSupplierNotNull<T> scriptSupplierNotNull)
 			return scriptSupplierNotNull.compileNotNull(variableMap);
 		else {
@@ -39,7 +40,7 @@ public interface IScriptSupplier<T> extends IScript {
 	//static之后再有一个default+非static的只是为了方便调用
 	
 	static @NotNull ScriptBooleanSupplier
-	staticCompileCheckedBoolean(IScriptSupplier<? extends Boolean> script, CompileEnvironment environment){
+	staticCompileCheckedBoolean(IScriptSupplier<? extends Boolean> script, CompileEnvironment environment) throws ScriptCompileException {
 		if(script instanceof IScriptSupplierBoolean scriptSupplierDouble)
 			return scriptSupplierDouble.compileBoolean(environment);
 		else {
@@ -57,12 +58,12 @@ public interface IScriptSupplier<T> extends IScript {
 	}
 	
 	default @NotNull ScriptBooleanSupplier
-	compileCheckedBoolean(IScriptSupplier<? extends Boolean> script, CompileEnvironment environment) {
+	compileCheckedBoolean(IScriptSupplier<? extends Boolean> script, CompileEnvironment environment) throws ScriptCompileException {
 		return staticCompileCheckedBoolean(script, environment);
 	}
 	
 	static @NotNull ScriptIntegerSupplier
-	staticCompileCheckedInteger(IScriptSupplier<? extends Integer> script, CompileEnvironment environment){
+	staticCompileCheckedInteger(IScriptSupplier<? extends Integer> script, CompileEnvironment environment) throws ScriptCompileException {
 		if(script instanceof IScriptSupplierInteger scriptSupplierInteger)
 			return scriptSupplierInteger.compileInteger(environment);
 		else {
@@ -80,12 +81,12 @@ public interface IScriptSupplier<T> extends IScript {
 	}
 	
 	default @NotNull ScriptIntegerSupplier
-	compileCheckedInteger(IScriptSupplier<? extends Integer> script, CompileEnvironment environment){
+	compileCheckedInteger(IScriptSupplier<? extends Integer> script, CompileEnvironment environment) throws ScriptCompileException {
 		return staticCompileCheckedInteger(script, environment);
 	}
 	
 	static @NotNull ScriptDoubleSupplier
-	staticCompileCheckedDouble(IScriptSupplier<? extends Double> script, CompileEnvironment environment){
+	staticCompileCheckedDouble(IScriptSupplier<? extends Double> script, CompileEnvironment environment) throws ScriptCompileException {
 		if(script instanceof IScriptSupplierDouble scriptSupplierDouble)
 			return scriptSupplierDouble.compileDouble(environment);
 		else {
@@ -103,7 +104,7 @@ public interface IScriptSupplier<T> extends IScript {
 	}
 	
 	default @NotNull ScriptDoubleSupplier
-	compileCheckedDouble(IScriptSupplier<? extends Double> script, CompileEnvironment environment){
+	compileCheckedDouble(IScriptSupplier<? extends Double> script, CompileEnvironment environment) throws ScriptCompileException {
 		return staticCompileCheckedDouble(script, environment);
 	}
 }
