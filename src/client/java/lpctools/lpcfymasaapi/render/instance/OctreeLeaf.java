@@ -144,23 +144,21 @@ class OctreeLeaf extends OctreeNode {
 	}
 
 	// should be called only from updateAsync
-	private int addVertex(IPositionVertex vertex) {
-		if(arrangedVertices.length == nextVertexIndex) {
+	private int addVertices(IPositionVertex[] vertices) {
+		if(nextVertexIndex + vertices.length > arrangedVertices.length) {
 			int indexInNewList, indexInOldList, nextShapeIndex;
 			IPositionVertex[] newList;
-			// 注意：这里必须是 ">=" 而不是 ">"。数组还是空的时候（length == 0、活元素数 == 0）
-			// 用 ">" 会判成"该原地压缩"，而空数组压缩不出任何空间，随后写 nextIndex 就越界了。
-			// 用 ">=" 让"空/满"两种情况都落到扩容分支：扩容是 <<1，均摊代价不变。
-			if(((vertexCount - firstUnusedVertexIndex) << 1) >= arrangedVertices.length - firstUnusedVertexIndex) {
+			if(((vertexCount - firstUnusedVertexIndex) << 1) > arrangedVertices.length - firstUnusedVertexIndex
+				|| vertexCount + vertices.length > arrangedVertices.length) {
 				indexInNewList = indexInOldList = 0;
-				newList = new IPositionVertex[Math.max(arrangedVertices.length << 1, 16)];
+				newList = new IPositionVertex[Math.max(vertexCount + vertices.length, Math.max(arrangedVertices.length << 1, 16))];
 				nextShapeIndex = nextShapeIndex(-1);
 			}
 			else {
 				indexInNewList = firstUnusedVertexIndex;
 				indexInOldList = firstUnusedVertexIndex + 1;
 				newList = arrangedVertices;
-				nextShapeIndex = AlgorithmUtils.binarySearch(arrangedShapes, 0, firstUnusedShapeIndex, ref -> ref.startVertexIndex >= firstUnusedVertexIndex);
+				nextShapeIndex = AlgorithmUtils.binarySearch(arrangedShapes, 0, Math.min(this.nextShapeIndex, firstUnusedShapeIndex), ref -> ref.startVertexIndex >= firstUnusedVertexIndex);
 				while (nextShapeIndex < arrangedShapes.length && (arrangedShapes[nextShapeIndex] == null || arrangedShapes[nextShapeIndex].startVertexIndex < firstUnusedVertexIndex)) ++nextShapeIndex;
 			}
 			int nextShapeFirstVertexIndex = shapeStartVertexIndex(nextShapeIndex);
@@ -177,11 +175,13 @@ class OctreeLeaf extends OctreeNode {
 			}
 			arrangedVertices = newList;
 			minNotRebuiltVertexIndex = Math.min(minNotRebuiltVertexIndex, firstUnusedVertexIndex);
-			firstUnusedVertexIndex = nextVertexIndex = indexInNewList;
+			nextVertexIndex = indexInNewList;
+			firstUnusedVertexIndex = arrangedVertices.length;
 		}
-		++vertexCount;
-		arrangedVertices[nextVertexIndex] = vertex;
-		return nextVertexIndex++;
+		vertexCount += vertices.length;
+		int res = nextVertexIndex;
+		for(var vertex : vertices) arrangedVertices[nextVertexIndex++] = vertex;
+		return res;
 	}
 	private void addElement(ShapeRefImpl.ShapeElement element) {
 		if(elementCount == shapeElements.length)
@@ -190,10 +190,11 @@ class OctreeLeaf extends OctreeNode {
 		indexCount += element.baseIndices.length;
 	}
 	private void addShape(ShapeRefImpl ref) {
+		ref.startVertexIndex = addVertices(ref.shape.vertices);
 		if(arrangedShapes.length == nextShapeIndex) {
 			ShapeRefImpl[] newList;
 			int indexInNewList, indexInOldList;
-			// 同 addVertex：空数组（0 >= 0）必须走扩容，否则压缩后长度仍是 0
+			// 同 addVertices：空数组（0 >= 0）必须走扩容，否则压缩后长度仍是 0
 			if(((shapeCount - firstUnusedShapeIndex) << 1) >= arrangedShapes.length - firstUnusedShapeIndex) {
 				indexInNewList = indexInOldList = 0;
 				newList = new ShapeRefImpl[Math.max(arrangedShapes.length << 1, 16)];
@@ -212,21 +213,16 @@ class OctreeLeaf extends OctreeNode {
 				}
 			}
 			arrangedShapes = newList;
-			firstUnusedShapeIndex = nextShapeIndex = indexInNewList;
+			nextShapeIndex = indexInNewList;
+			firstUnusedShapeIndex = arrangedShapes.length;
 		}
 		++shapeCount;
-		// 必须在这里把 indexInList 记下来：updateAsync 正是靠 “indexInList == -1” 区分新增/删除，
-		// 漏了这一步会导致之后所有改动（尤其是 remove）都被当成新增处理。
 		ref.indexInList = nextShapeIndex;
 		ref.isRemoved = false;
 		arrangedShapes[nextShapeIndex++] = ref;
-		var vertices = ref.shape.vertices;
-		ref.startVertexIndex = addVertex(vertices[0]);
-		for(int i = 1; i < vertices.length; ++i) addVertex(vertices[i]);
 		for(var element : ref.elements) addElement(element);
 	}
 	private void removeElement(ShapeRefImpl.ShapeElement element) {
-		// assert shapeElements[element.order] == element;
 		(shapeElements[element.order] = shapeElements[--elementCount]).order = element.order;
 		// 这句需要吗？ ...还是置空方便GC回收吧
 		shapeElements[elementCount] = null;
@@ -234,12 +230,12 @@ class OctreeLeaf extends OctreeNode {
 		indexCount -= element.baseIndices.length;
 	}
 	private void removeShape(ShapeRefImpl ref) {
-		// assert arrangedShapes[ref.indexInList] == ref;
 		--shapeCount;
 		arrangedShapes[ref.indexInList] = null;
 		int numVertices = ref.shape.vertices.length;
 		vertexCount -= numVertices;
-		for(int i = 0; i < numVertices; ++i) arrangedVertices[ref.startVertexIndex + i] = null;
+		for(int i = 0; i < numVertices; ++i)
+			arrangedVertices[ref.startVertexIndex + i] = null;
 		firstUnusedShapeIndex = Math.min(firstUnusedShapeIndex, ref.indexInList);
 		firstUnusedVertexIndex = Math.min(firstUnusedVertexIndex, ref.startVertexIndex);
 		for(var element : ref.elements) removeElement(element);
@@ -267,7 +263,6 @@ class OctreeLeaf extends OctreeNode {
 					ref.indexInList = -1;
 				}
 			}
-			// assert toChange.size() == shapeCount;
 			OctreeBranch newNode = new OctreeBranch(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 			ArrayList<Consumer<CommandEncoder>> subUpdates = new ArrayList<>();
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)

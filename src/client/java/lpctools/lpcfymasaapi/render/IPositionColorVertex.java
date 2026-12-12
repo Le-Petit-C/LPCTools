@@ -24,6 +24,8 @@ public interface IPositionColorVertex extends IPositionVertex, IColorVertex {
 		return IColorVertex.super.putBytes(IPositionVertex.super.putBytesRelatively(index, buffer, camX, camY, camZ), buffer);
 	}
 	
+	@Override default int byteSize() { return IPositionVertex.super.byteSize() + IColorVertex.super.byteSize(); }
+
 	@Override default void putBytes(ByteBuffer buffer) {
 		IPositionVertex.super.putBytes(buffer);
 		IColorVertex.super.putBytes(buffer);

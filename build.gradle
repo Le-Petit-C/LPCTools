@@ -72,6 +72,13 @@ loom {
 	accessWidenerPath = file("src/client/resources/lpctools.accesswidener")
 }
 
+// 开发运行时无条件启用断言（-ea）。
+// 曾经按 task.debug 判断"是否 Debug 模式"，但 IDE 的 Debug 不会给任务传 --debug-jvm，
+// 于是 -ea 从未生效（崩溃报告的 JVM Flags 里只有 -XX:StackShadowPages）。
+// -ea 只是启动参数，发布出去的 jar 不受影响。
+tasks.named('runClient') { jvmArgs '-ea' }
+tasks.named('runServer') { jvmArgs '-ea' }
+
 dependencies {
 
 	// To change the versions see the gradle.properties file
@@ -103,9 +110,9 @@ dependencies {
 	// compileOnly "maven.modrinth:spark:${project.spark_version}"
 	runtimeOnly "maven.modrinth:spark:${project.spark_version}"
 	// compileOnly "maven.modrinth:sodium:${project.sodium_version}"
-	runtimeOnly "maven.modrinth:sodium:${project.sodium_version}"
+	// runtimeOnly "maven.modrinth:sodium:${project.sodium_version}"
 	// compileOnly "maven.modrinth:iris:${project.iris_version}"
-	runtimeOnly "maven.modrinth:iris:${project.iris_version}"
+	// runtimeOnly "maven.modrinth:iris:${project.iris_version}"
 	// compileOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
 	// runtimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
 	compileOnly "net.lenni0451:Reflect:${project.reflect_version}"
