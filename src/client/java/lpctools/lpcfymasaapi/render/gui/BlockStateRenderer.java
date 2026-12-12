@@ -1,6 +1,5 @@
 package lpctools.lpcfymasaapi.render.gui;
 
-import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -8,6 +7,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
@@ -19,7 +19,7 @@ import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
@@ -61,7 +61,6 @@ public class BlockStateRenderer {
 	}
 
 	private static final int timeOutLimit = 1000;
-	private final SubmitNodeStorage submitNodeStorage = new SubmitNodeStorage();
 	private final PoseStack poseStack = new PoseStack();
 	private final Projection projection = new Projection();
 	private final ProjectionMatrixBuffer projectionMatrixBuffer = new ProjectionMatrixBuffer("LPCTools block icons");
@@ -149,11 +148,12 @@ public class BlockStateRenderer {
 		GpuDevice device = RenderSystem.getDevice();
 		textureAtlas = px == 0 ? null : device.createTexture("LPCTools BlockState Texture Atlas",
 			GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST,
-			GpuFormat.RGBA8_UNORM, px, px, 1, 1);
+			TextureFormat.RGBA8, px, px, 1, 1);
 		textureAtlasView = textureAtlas == null ? null : device.createTextureView(textureAtlas);
-		depthTexture = px == 0 ? null : device.createTexture(() -> "LPCTools block icons depth", 9, GpuFormat.D32_FLOAT, px, px, 1, 1);
+		depthTexture = px == 0 ? null : device.createTexture(() -> "LPCTools block icons depth", 9, TextureFormat.DEPTH32, px, px, 1, 1);
 		depthTextureView = depthTexture == null ? null : device.createTextureView(depthTexture);
-		if(px != 0) device.createCommandEncoder().clearColorAndDepthTextures(textureAtlas, GuiRenderer.CLEAR_COLOR, depthTexture, 0.0);
+		// 26.1.2 的深度清屏值是 1.0（标准深度，近平面为 0），不是 26.2+ 的 0.0
+		if(px != 0) device.createCommandEncoder().clearColorAndDepthTextures(textureAtlas, GuiRenderer.CLEAR_COLOR, depthTexture, 1.0);
 	}
 
 	private void bakeBlockStateTexture(TextureUV uv, BlockState state) {
@@ -171,9 +171,9 @@ public class BlockStateRenderer {
 		// 注意：即使两边都空（空气、屏障、结构空位）也不能提前 return。下面那次子矩形清屏是把
 		// 这一格旧像素擦掉的唯一手段——LRU 回收来的格子还留着上一个方块的图，跳过就会串图。
 
-		// 2) 26.2 没有"带 RenderArea + clear 的 RenderPass"，只能先用 encoder 把这一格清干净
+		// 2) 26.1.2 没有"带 RenderArea + clear 的 RenderPass"，只能先用 encoder 把这一格清干净
 		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-			textureAtlas, GuiRenderer.CLEAR_COLOR, depthTexture, 0.0, left, gpuY, slotPx, slotPx);
+			textureAtlas, GuiRenderer.CLEAR_COLOR, depthTexture, 1.0, left, gpuY, slotPx, slotPx);
 
 		// 3) 摆位，并把渲染输出重定向到图集的这一格（26.2 的"渲染到纹理"走 RenderSystem 的 override）
 		poseStack.pushPose();
@@ -188,12 +188,17 @@ public class BlockStateRenderer {
 		projection.setupOrtho(-1000.0F, 1000.0F, texSize, texSize, true);
 		RenderSystem.setProjectionMatrix(projectionMatrixBuffer.getBuffer(projection), ProjectionType.ORTHOGRAPHIC);
 		RenderSystem.enableScissorForRenderTypeDraws(left, gpuY, slotPx, slotPx);
-		Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ITEMS_3D);
-		renderState.submit(poseStack, submitNodeStorage, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-		if(!fluid.isEmpty()) submitFluid(poseStack, state, fluid);
+		Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+		// 26.1.2 的 feature 管道没有独立的 SubmitNodeStorage：节点要提交给 dispatcher 自己的那个，
+		// 再由无参的 renderAllFeatures() 一次性画出来
+		var dispatcher = Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher();
+		SubmitNodeCollector collector = dispatcher.getSubmitNodeStorage();
+		renderState.submit(poseStack, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+		if(!fluid.isEmpty()) submitFluid(poseStack, collector, state, fluid);
 
-		// 4) 26.2 的 renderAllFeatures 是实例方法、只吃 submit 缓冲区，目标由上面的 override 决定
-		Minecraft.getInstance().gameRenderer.featureRenderDispatcher().renderAllFeatures(submitNodeStorage);
+		// 4) 26.1.2 的 renderAllFeatures 是实例方法且无参，渲染目标由上面的 override 决定
+		dispatcher.renderAllFeatures();
+		Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
 		RenderSystem.disableScissorForRenderTypeDraws();
 		RenderSystem.outputColorTextureOverride = null;
 		RenderSystem.outputDepthTextureOverride = null;
@@ -209,7 +214,7 @@ public class BlockStateRenderer {
 	 * {@link VertexConsumer} 的工厂，顶点由 FluidRenderer 自己铺（局部 0..1 坐标、直接写进
 	 * buffer、不带 pose），所以这里套一层把 pose 乘进去的装饰器。
 	 */
-	private void submitFluid(PoseStack poseStack, BlockState state, FluidState fluid) {
+	private void submitFluid(PoseStack poseStack, SubmitNodeCollector collector, BlockState state, FluidState fluid) {
 		FluidStateModelSet fluidModels = Minecraft.getInstance().getModelManager().getFluidStateModelSet();
 		FluidModel model = fluidModels.get(fluid);
 		// 一个流体只会在一个 layer 里出四边形（水 = translucent，岩浆 = solid），整块用一个 RenderType 就够
@@ -219,7 +224,7 @@ public class BlockStateRenderer {
 		FluidRenderer fluidRenderer = new FluidRenderer(fluidModels);
 		// 注意：submitCustomGeometry 只是记下 pose 快照 + 这个 lambda，等 renderAllFeatures 时才铺顶点。
 		// 所以 lambda 里不能读任何"下一次 bake 会被改掉"的字段；state / fluid / iconLevel 都是按值捕获的。
-		submitNodeStorage.submitCustomGeometry(poseStack, renderType, (pose, buffer) ->
+		collector.submitCustomGeometry(poseStack, renderType, (pose, buffer) ->
 			fluidRenderer.tesselate(iconLevel, ICON_POS, _ -> new PosedVertexConsumer(buffer, pose), state, fluid));
 	}
 
