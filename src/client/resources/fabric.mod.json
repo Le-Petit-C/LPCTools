@@ -36,7 +36,7 @@
 		"minecraft": [
 			"1.21.11"
 		],
-		"java": ">=24",
+		"java": ">=25",
 		"malilib": "*",
 		"fabric-api": "*"
 	},
