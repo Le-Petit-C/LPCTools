@@ -188,6 +188,8 @@ public class BlockStateRenderer {
 
 		RenderSystem.outputColorTextureOverride = textureAtlasView;
 		RenderSystem.outputDepthTextureOverride = depthTextureView;
+		// 烘焙只是临时借用一下投影，画完要还原（和 PostPass 一样）
+		RenderSystem.backupProjectionMatrix();
 		RenderSystem.setProjectionMatrix(projectionMatrixBuffer.getBuffer(texSize, texSize), ProjectionType.ORTHOGRAPHIC);
 		RenderSystem.enableScissorForRenderTypeDraws(left, gpuY, slotPx, slotPx);
 		Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
@@ -212,6 +214,7 @@ public class BlockStateRenderer {
 		bufferSource.endBatch();
 
 		RenderSystem.disableScissorForRenderTypeDraws();
+		RenderSystem.restoreProjectionMatrix();
 		RenderSystem.outputColorTextureOverride = null;
 		RenderSystem.outputDepthTextureOverride = null;
 		poseStack.popPose();
@@ -256,7 +259,10 @@ public class BlockStateRenderer {
 	 */
 	private record PosedVertexConsumer(VertexConsumer delegate, PoseStack.Pose pose) implements VertexConsumer {
 		@Override public @NonNull VertexConsumer addVertex(float x, float y, float z) {
-			delegate.addVertex(pose, x, y, z);
+			// LiquidBlockRenderer 的顶点不带 overlay（UV1），但我们写进去的 RenderType 是 BLOCK 格式
+			// （POSITION/COLOR/UV0/UV1/UV2/NORMAL），不补 UV1 的话 BufferBuilder 会在下一个顶点开始时
+			// 抛 "Missing elements in vertex: UV1"。这里在开新顶点时就顺手把 overlay 补上。
+			delegate.addVertex(pose, x, y, z).setOverlay(OverlayTexture.NO_OVERLAY);
 			return this;
 		}
 		@Override public @NonNull VertexConsumer setColor(int r, int g, int b, int a) { delegate.setColor(r, g, b, a); return this; }
