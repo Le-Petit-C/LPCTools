@@ -104,7 +104,7 @@ public class RenderInstance implements QuietAutoCloseable {
 				rootModelView.translate(modelOffset);
 				modelOffset.set(0, 0, 0);
 			}
-			// 1.21.11 中的 writeTransform 也需要在 RenderPass 外才能操作
+			// 26.1 中的 writeTransform 也需要在 RenderPass 外才能操作
 			GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
 				.writeTransform(rootModelView, unitColor, modelOffset, identityMatrix);
 			try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
