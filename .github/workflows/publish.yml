@@ -37,18 +37,26 @@ jobs:
         uses: actions/checkout@v4
 
       # 2. 从 fabric.mod.json / build.gradle / gradle.properties 读取所有版本号
+      #    注意：mc-publish 的数组类输入是按“换行”拆分的。多版本必须用 \n 连接，
+      #    否则 "26.1 26.1.1 26.1.2" 会被当成一个 semver 区间，解析出 0 个版本，
+      #    CurseForge 会直接报 At least one game version should be specified。
       - name: Extract versions
         id: versions
         run: |
-          MC_VERSIONS=$(jq -r '.depends.minecraft | if type == "array" then join(" ") else . end' src/client/resources/fabric.mod.json)
+          MC_VERSIONS=$(jq -r '.depends.minecraft | if type == "array" then join("\n") else . end' src/client/resources/fabric.mod.json)
           JAVA_VER=$(grep -oP 'release\s*=\s*\K\d+' build.gradle | head -1)
           MOD_PREFIX=$(grep -oP 'mod_version_prefix=\K.*' gradle.properties)
           MOD_SUFFIX=$(grep -oP 'mod_version_suffix=\K.*' gradle.properties)
           MOD_VER="${MOD_PREFIX}${MOD_SUFFIX}"
-          echo "mc_versions=$MC_VERSIONS" >> $GITHUB_OUTPUT
+          # 多行值必须用分隔符语法写入 $GITHUB_OUTPUT，echo "k=v" 只会保留第一行
+          {
+            echo "mc_versions<<EOF"
+            echo "$MC_VERSIONS"
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
           echo "java_version=$JAVA_VER" >> $GITHUB_OUTPUT
           echo "mod_version=$MOD_VER" >> $GITHUB_OUTPUT
-          echo "MC=$MC_VERSIONS  Java=$JAVA_VER  Mod=$MOD_VER"
+          echo "MC=$(echo "$MC_VERSIONS" | tr '\n' ' ')  Java=$JAVA_VER  Mod=$MOD_VER"
 
       # 3. 强制使用官方 Gradle 源
       - name: Force official Gradle distribution
