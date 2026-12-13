@@ -5,8 +5,8 @@ import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.EnumArrayOptionListConfig;
 import lpctools.util.data.minecraft.Vector3fEx;
 import lpctools.util.mixin.PlayerRotManaging;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
@@ -23,7 +23,7 @@ import static lpctools.util.MathUtils.square;
 
 abstract class InGameOperationRunner<T extends InGameOperation<T, ?>,
 	U, V extends Enum<V> & InGameOperationRunner.CalculatorGenerator<U>>
-	implements ClientTickEvents.EndTick, ClientLevelEvents.AfterClientLevelChange {
+	implements ClientTickEvents.EndTick, ClientWorldEvents.AfterClientWorldChange {
 	private final LinkedHashSet<T> instancesToUpdate = new LinkedHashSet<>();
 	private final EnumArrayOptionListConfig<V> bypassMethodConfig;
 	private boolean lastRegistered = false;
@@ -119,5 +119,5 @@ abstract class InGameOperationRunner<T extends InGameOperation<T, ?>,
 			instancesToUpdate.removeFirst().cancel();
 	}
 
-	@Override public void afterLevelChange(@NonNull Minecraft client, @NonNull ClientLevel level) { clear(); }
+	@Override public void afterWorldChange(@NonNull Minecraft client, @NonNull ClientLevel level) { clear(); }
 }

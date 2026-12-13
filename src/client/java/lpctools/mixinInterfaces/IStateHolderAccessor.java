@@ -1,6 +1,8 @@
 package lpctools.mixinInterfaces;
 
 
+import net.minecraft.world.level.block.state.properties.Property;
+
 public interface IStateHolderAccessor<O, S> {
-	S lpcTools$setValueInternalEx(final int propertyIndex, final int valueIndex);
+	S lpcTools$setValueInternalEx(Property<?> property, int valueIndex);
 }

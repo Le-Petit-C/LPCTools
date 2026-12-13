@@ -19,7 +19,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
@@ -27,7 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -173,7 +172,7 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 				ItemStack costB = offer.getCostB();
 				ItemStack result = offer.getResult();
 				if(((costA.getItem() == Items.EMERALD && costA.getCount() <= 9)
-					|| (costA.getItem() == Items.PAPER && costA.count() <= 24))
+					|| (costA.getItem() == Items.PAPER && costA.getCount() <= 24))
 					&& costB.isEmpty()
 				) {
 					if(lockTrade < 0) lockTrade = i;
@@ -186,12 +185,12 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 						if(enchantmentId == null)
 							DataUtils.clientMessage(Component.translatable("lpctools.configs.tools.TR.unknownEnchantment", firstEntry.getKey().value().description().getString()), false);
 						else if(bookResult == null) {
-							var trade = new EnchantmentTradeOption(enchantmentId, firstEntry.getIntValue(), costA.count());
+							var trade = new EnchantmentTradeOption(enchantmentId, firstEntry.getIntValue(), costA.getCount());
 							// foundValidTrade 中有“尝试根据已有附魔提高接下来的要求”的操作，前置保证执行
 							boolean valid = foundValidTrade(trade) || merchant.getVillagerXp() > 0;
 							if(valid) bookResult = trade;
 							if(displayRolls.getBooleanValue() && (valid || ! onlyDisplaySucceededRolls.getBooleanValue())) {
-								String msg = String.format("%s%s $%d", firstEntry.getKey().value().description().getString(), MathUtils.romanNumerals(firstEntry.getIntValue()), costA.count());
+								String msg = String.format("%s%s $%d", firstEntry.getKey().value().description().getString(), MathUtils.romanNumerals(firstEntry.getIntValue()), costA.getCount());
 								DataUtils.clientMessage(Component.literal(msg).withStyle(valid ? ChatFormatting.GREEN : ChatFormatting.YELLOW), false);
 							}
 							// 仅检测第一个附魔交易
@@ -205,15 +204,15 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 				ItemStack costA = offer.getCostA().copy();
 				ItemStack costB = offer.getCostB().copy();
 				for(ItemStack stack : data.getInventory().getNonEquipmentItems()) {
-					int i = stack.count();
+					int i = stack.getCount();
 					if(ItemStack.isSameItemSameComponents(stack, costA)) {
-						int n = Math.min(costA.count(), i);
-						costA.setCount(costA.count() - n);
+						int n = Math.min(costA.getCount(), i);
+						costA.setCount(costA.getCount() - n);
 						i -= n;
 					}
 					if(ItemStack.isSameItemSameComponents(stack, costB)) {
-						int n = Math.min(costB.count(), i);
-						costB.setCount(costB.count() - n);
+						int n = Math.min(costB.getCount(), i);
+						costB.setCount(costB.getCount() - n);
 					}
 				}
 				if(!costA.isEmpty() || !costB.isEmpty())
@@ -222,7 +221,7 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 				if(merchant.getVillagerXp() == 0) {
 					then(c->c
 						.thenAcceptInGameManagerNextTick(manager -> manager.selectMerchant(menu, finalLockTrade))
-						.thenAcceptInGameManagerNextTick(manager -> manager.handleContainerInput(menu.containerId, 2, 0, ContainerInput.PICKUP))
+						.thenAcceptInGameManagerNextTick(manager -> manager.handleContainerInput(menu.containerId, 2, 0, ClickType.PICKUP))
 					);
 				}
 				EnchantmentTradeOption finalBookResult = bookResult;
@@ -264,17 +263,17 @@ class TradeRerollRunner implements ToolUtils.ToolRunner, ClientTickEvents.EndTic
 					boolean shouldPutBack = stack.getCount() > 2;
 					int finalI = i;
 					then(c->c
-						.thenAcceptInGameManagerNextTick(manager-> manager.handleContainerInput(menu.containerId, finalI, 1, ContainerInput.PICKUP))
-						.thenAcceptInGameManagerNextTick(manager-> manager.handleContainerInput(menu.containerId, 0, 1, ContainerInput.PICKUP))
+						.thenAcceptInGameManagerNextTick(manager-> manager.handleContainerInput(menu.containerId, finalI, 1, ClickType.PICKUP))
+						.thenAcceptInGameManagerNextTick(manager-> manager.handleContainerInput(menu.containerId, 0, 1, ClickType.PICKUP))
 					);
 					if(shouldPutBack) then(c->c
-						.thenAcceptInGameManagerNextTick(manager->manager.handleContainerInput(menu.containerId, finalI, 0, ContainerInput.PICKUP))
+						.thenAcceptInGameManagerNextTick(manager->manager.handleContainerInput(menu.containerId, finalI, 0, ClickType.PICKUP))
 					);
 					String newName = tradeOption.toJsonString();
 					stage = null;
 					then(c->c
 						.thenAcceptInGameManagerNextTick(manager -> manager.setAnvilNameContent(menu, newName))
-						.thenAcceptInGameManagerNextTick(manager -> manager.handleContainerInput(menu.containerId, 2, 0, ContainerInput.QUICK_MOVE))
+						.thenAcceptInGameManagerNextTick(manager -> manager.handleContainerInput(menu.containerId, 2, 0, ClickType.QUICK_MOVE))
 						.thenRunMCThread(()->runCaught(() -> {
 							if (HandRestock.restock(s -> s.is(Items.NAME_TAG)
 								&& s.getOrDefault(DataComponents.CUSTOM_NAME, Component.empty()).getString().equals(newName), -1) <= 0)

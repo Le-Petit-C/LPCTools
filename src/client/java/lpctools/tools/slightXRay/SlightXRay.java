@@ -12,8 +12,8 @@ import lpctools.tools.ToolUtils;
 import lpctools.tools.ToolWithRunnerConfig;
 import lpctools.util.DataUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.commons.lang3.mutable.MutableInt;
@@ -71,10 +71,11 @@ public class SlightXRay{
     private static int getColorByTextureColor(BlockState state) {
         int alphaMask = defaultAlpha.getAsInt() << 24;
         try{ // TODO: 延迟获取颜色（应该等到材质包加载完成之后。。。），否则会引发一大堆NullPointerException
-            BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
+            BlockStateModel model = Minecraft.getInstance().getBlockRenderer()
+                .getBlockModel(state);
             float r = 0, g = 0, b = 0;
             float t = 0;
-            TextureAtlasSprite particleSprite = model.particleMaterial().sprite();
+            TextureAtlasSprite particleSprite = model.particleIcon();
             for(NativeImage image : ((SpriteContentsAccessor)particleSprite.contents()).getByMipLevel()){
                 for(int color : image.getPixels()){
                     float k = (color >>> 24) / 255.0f;
@@ -100,11 +101,11 @@ public class SlightXRay{
     private static int getColorByTextureColor(BlockStateSelection block) {
         int alphaMask = defaultAlpha.getAsInt() << 24;
         try{ // TODO: 延迟获取颜色（应该等到材质包加载完成之后。。。），否则会引发一大堆NullPointerException
-            BlockStateModelSet modelSet = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+            BlockRenderDispatcher renderer = Minecraft.getInstance().getBlockRenderer();
             float[] colorVal = new float[4];
             block.forAllStates(state -> {
-                BlockStateModel model = modelSet.get(state);
-                TextureAtlasSprite particleSprite = model.particleMaterial().sprite();
+                BlockStateModel model = renderer.getBlockModel(state);
+                TextureAtlasSprite particleSprite = model.particleIcon();
                 for(NativeImage image : ((SpriteContentsAccessor)particleSprite.contents()).getByMipLevel()){
                     for(int color : image.getPixels()){
                         float k = (color >>> 24) / 255.0f;

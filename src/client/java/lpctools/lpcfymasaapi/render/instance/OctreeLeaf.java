@@ -27,7 +27,7 @@ class OctreeLeaf extends OctreeNode {
 		if(vertexBuffer == null || indexBuffer == null || indexType == null) return;
 		renderPass.setVertexBuffer(0, vertexBuffer);
 		renderPass.setIndexBuffer(indexBuffer, indexType.mcType);
-		renderPass.drawIndexed(uploadedIndexCount, 1, 0, 0);
+		renderPass.drawIndexed(0, 0, uploadedIndexCount, 1);
 	}
 
 	@Override protected boolean hasRunningTask() { return hasRunningTask; }

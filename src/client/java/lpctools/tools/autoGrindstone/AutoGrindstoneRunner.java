@@ -9,7 +9,7 @@ import lpctools.util.inGame.InGameManager;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.GrindstoneMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -74,8 +74,8 @@ public class AutoGrindstoneRunner implements Registries.ContainerContentInitiali
 			}
 			if(canErase){
 				int slot = n < 9 ? n + 30 : n - 6;
-				manager.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE);
-				manager.handleContainerInput(menu.containerId, 2, 0, ContainerInput.THROW);
+				manager.handleContainerInput(menu.containerId, slot, 0, ClickType.QUICK_MOVE);
+				manager.handleContainerInput(menu.containerId, 2, 0, ClickType.THROW);
 			}
 		}
 		manager.closeContainer();

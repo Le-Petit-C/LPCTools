@@ -12,7 +12,7 @@ import lpctools.util.DataUtils;
 import lpctools.util.Packed;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -34,7 +34,7 @@ import static lpctools.util.AlgorithmUtils.iterateInManhattanDistance;
 import static lpctools.util.BlockUtils.isFluid;
 import static lpctools.util.DataUtils.loadedChunks;
 
-public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.Load, ClientLevelEvents.AfterClientLevelChange, Registries.ClientWorldChunkSetBlockState, Registries.BetweenRenderFrames, ToolUtils.ToolRunner {
+public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.Load, ClientWorldEvents.AfterClientWorldChange, Registries.ClientWorldChunkSetBlockState, Registries.BetweenRenderFrames, ToolUtils.ToolRunner {
     private final BlockOuterEdgeHighlightInstance highlightInstance = new BlockOuterEdgeHighlightInstance();
     private final ChunkedTaskInstance taskInstance = new ChunkedTaskInstance();
     
@@ -63,14 +63,14 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
     
     @Override public void onChunkLoad(@NonNull ClientLevel world, @NonNull LevelChunk chunk) {
         ChunkPos pos = chunk.getPos();
-        testChunkAsync(pos.x(), pos.z(), world);
-        testChunkAsync(pos.x() - 1, pos.z(), world);
-        testChunkAsync(pos.x() + 1, pos.z(), world);
-        testChunkAsync(pos.x(), pos.z() - 1, world);
-        testChunkAsync(pos.x(), pos.z() + 1, world);
+        testChunkAsync(pos.x, pos.z, world);
+        testChunkAsync(pos.x - 1, pos.z, world);
+        testChunkAsync(pos.x + 1, pos.z, world);
+        testChunkAsync(pos.x, pos.z - 1, world);
+        testChunkAsync(pos.x, pos.z + 1, world);
     }
     
-    @Override public void afterLevelChange(@NonNull Minecraft minecraftClient, @NonNull ClientLevel clientWorld) {
+    @Override public void afterWorldChange(@NonNull Minecraft minecraftClient, @NonNull ClientLevel clientWorld) {
         testWorldAsync(clientWorld);
     }
     
@@ -139,7 +139,7 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
         if(world == null) return;
         for(var worldChunk : loadedChunks(world)) {
             var pos = worldChunk.getPos();
-            testChunkAsync(pos.x(), pos.z(), world);
+            testChunkAsync(pos.x, pos.z, world);
         }
     }
     

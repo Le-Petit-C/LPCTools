@@ -74,13 +74,7 @@ public class RenderInstance implements QuietAutoCloseable {
 
 		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrix();
 
-		var fb = context.fb();
-		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
-		GpuTextureView depthAttachmentView = fb.useDepth ? fb.getDepthTextureView() : null;
-		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-			renderPassLabel, colorAttachmentView, OptionalInt.empty(), depthAttachmentView, OptionalDouble.empty())) {
-			drawRoots(renderPass, camPos, modelViewMatrix);
-		}
+		drawRoots(context, camPos, modelViewMatrix);
 	}
 
 	/** 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用 */
@@ -90,13 +84,10 @@ public class RenderInstance implements QuietAutoCloseable {
 	}
 
 	/** 在给定 pass 里按顺序画所有根节点 */
-	private void drawRoots(RenderPass renderPass, Vec3 camPos, Matrix4f modelViewMatrix) {
-		// 借来的 pass 可能还留着 vanilla 之前设置过的裁剪框（自己新建的没这个问题），先清掉
-		renderPass.disableScissor();
-		renderPass.setPipeline(renderOption.pipeline());
-		RenderSystem.bindDefaultUniforms(renderPass);
-		for(var extraBindings : renderOption.extraBindings())
-			extraBindings.bindExtra(renderPass);
+	private void drawRoots(Registries.MASAWorldRenderContext context, Vec3 camPos, Matrix4f modelViewMatrix) {
+		var fb = context.fb();
+		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
+		GpuTextureView depthAttachmentView = fb.useDepth ? fb.getDepthTextureView() : null;
 		for(OctreeNode root : sortedRoots) {
 			Vec3 basePoint = root.basePoint();
 			// 注意：DynamicUniforms.writeUniform 会把上一次写入的 Transform 缓存下来做去重，
@@ -113,10 +104,20 @@ public class RenderInstance implements QuietAutoCloseable {
 				rootModelView.translate(modelOffset);
 				modelOffset.set(0, 0, 0);
 			}
+			// 1.21.11 中的 writeTransform 也需要在 RenderPass 外才能操作
 			GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
 				.writeTransform(rootModelView, unitColor, modelOffset, identityMatrix);
-			renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-			root.render(renderPass, camPos);
+			try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				renderPassLabel, colorAttachmentView, OptionalInt.empty(), depthAttachmentView, OptionalDouble.empty())) {
+				// 借来的 pass 可能还留着 vanilla 之前设置过的裁剪框（自己新建的没这个问题），先清掉
+				renderPass.disableScissor();
+				renderPass.setPipeline(renderOption.pipeline());
+				RenderSystem.bindDefaultUniforms(renderPass);
+				for(var extraBindings : renderOption.extraBindings())
+					extraBindings.bindExtra(renderPass);
+				renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+				root.render(renderPass, camPos);
+			}
 		}
 	}
 

@@ -23,7 +23,7 @@ public class ChunkPosOpenHashMap<T> extends Long2ObjectOpenHashMap<T> {
 	public T computeIfAbsent(int x, int z, Long2ObjectFunction<? extends T> fn) { return computeIfAbsent(pack(x, z), fn); }
 	public T computeIfAbsent(ChunkPos pos, Long2ObjectFunction<? extends T> fn) { return computeIfAbsent(pack(pos), fn); }
 	private static long pack(int x, int z) { return Packed.packChunkPos(x, z); }
-	private static long pack(ChunkPos pos) { return Packed.packChunkPos(pos.x(), pos.z()); }
+	private static long pack(ChunkPos pos) { return Packed.packChunkPos(pos); }
 	private static int unpackX(long packed) { return Packed.unpackChunkPosX(packed); }
 	private static int unpackZ(long packed) { return Packed.unpackChunkPosZ(packed); }
 }

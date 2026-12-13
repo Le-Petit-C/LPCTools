@@ -51,7 +51,7 @@ public class MathUtils {
 	}
 	@Contract(pure = true)
 	public static double distanceSquared(Vec3 pos, ChunkPos chunkPos){
-		return square(chunkPos.x() * 16 + 8.0 - pos.x) + square(chunkPos.z() * 16 + 8.0 - pos.z);
+		return square(chunkPos.x * 16 + 8.0 - pos.x) + square(chunkPos.z * 16 + 8.0 - pos.z);
 	}
 	@Contract(pure = true)
 	public static double distanceSquared(Vec3 pos1, Vector3dc pos2) {

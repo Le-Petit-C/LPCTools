@@ -2,7 +2,7 @@ package lpctools.util;
 
 import lpctools.mixinData.MixinData;
 import lpctools.util.inGame.InGameUtils;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Set;
@@ -62,7 +62,7 @@ public class HandRestock {
         if(offhandPriority == -1){
             if(i != -2) {
                 if(i == getHotbarStartSlotIndex(player) + inventory.getSelectedSlot()) InGameUtils.swapHandsAutoStyle(player, itm);
-                else itm.handleContainerInput(player.containerMenu.containerId, i, Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
+                else itm.handleInventoryMouseClick(player.containerMenu.containerId, i, Inventory.SLOT_OFFHAND, ClickType.SWAP, player);
             }
         }
         else{
@@ -70,7 +70,7 @@ public class HandRestock {
             else {
                 int hotbarStart = getHotbarStartSlotIndex(player);
                 if(i >= hotbarStart && i < hotbarStart + 9) inventory.setSelectedSlot(i - hotbarStart);
-                else itm.handleContainerInput(player.containerMenu.containerId, i, inventory.getSelectedSlot(), ContainerInput.SWAP, player);
+                else itm.handleInventoryMouseClick(player.containerMenu.containerId, i, inventory.getSelectedSlot(), ClickType.SWAP, player);
             }
         }
         return player.isCreative() ? 64 : count;

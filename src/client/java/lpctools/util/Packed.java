@@ -88,12 +88,12 @@ public interface Packed {
 		);
 	}
 
-	static long packChunkPos(int x, int z) { return ChunkPos.pack(x, z); }
-	static long packChunkPos(ChunkPos pos) { return pos.pack(); }
+	static long packChunkPos(int x, int z) { return ChunkPos.asLong(x, z); }
+	static long packChunkPos(ChunkPos pos) { return pos.toLong(); }
 	static long packChunkPos(BlockPos pos) { return packChunkPosFromCoords(pos.getX(), pos.getZ()); }
 	static int unpackChunkPosX(long packed) { return ChunkPos.getX(packed); }
 	static int unpackChunkPosZ(long packed) { return ChunkPos.getZ(packed); }
-	static ChunkPos unpackChunkPos(long packed) { return ChunkPos.unpack(packed); }
+	static ChunkPos unpackChunkPos(long packed) { return new ChunkPos(packed); }
 	static long packChunkPosFromCoords(int x, int z) { return packChunkPos(getSectionCoord(x), getSectionCoord(z)); }
 	static long packChunkPosFromCoords(double x, double z) { return packChunkPos(getSectionCoord(x), getSectionCoord(z)); }
 	static long packedChunkPosFromBlockPos(long packedBlockPos)

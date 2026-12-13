@@ -12,7 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.item.ItemStack;
@@ -100,11 +100,11 @@ public class FurnaceMaintainerRunner implements QuietAutoCloseable, ClientTickEv
         }
         boolean operated;
         if(menu instanceof FurnaceMenu furnaceMenu) {
-            manager.handleContainerInput(furnaceMenu.containerId, 0, 0, ContainerInput.QUICK_MOVE);
+            manager.handleContainerInput(furnaceMenu.containerId, 0, 0, ClickType.QUICK_MOVE);
             operated = true;
         }
         else if(menu instanceof HopperMenu hopperMenu) {
-            for(int i = 0; i < 5; ++i) manager.handleContainerInput(hopperMenu.containerId, i, 0, ContainerInput.QUICK_MOVE);
+            for(int i = 0; i < 5; ++i) manager.handleContainerInput(hopperMenu.containerId, i, 0, ClickType.QUICK_MOVE);
             operated = true;
         }
         else operated = false;

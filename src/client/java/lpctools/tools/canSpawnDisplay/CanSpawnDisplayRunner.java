@@ -17,7 +17,7 @@ import lpctools.util.data.minecraft.CombinedBlockGetters;
 import lpctools.util.inGame.InGameManager;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -43,7 +43,7 @@ import java.util.function.Supplier;
 
 import static lpctools.tools.ToolUtils.clearMapDataOutOfRange;
 
-public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWorldChunkLightUpdated, ClientChunkEvents.Load, Registries.BetweenRenderFrames, Registries.ClientWorldChunkSetBlockState, GenericRegistry.SpawnConditionChanged, ClientLevelEvents.AfterClientLevelChange, ToolUtils.ToolRunner {
+public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWorldChunkLightUpdated, ClientChunkEvents.Load, Registries.BetweenRenderFrames, Registries.ClientWorldChunkSetBlockState, GenericRegistry.SpawnConditionChanged, ClientWorldEvents.AfterClientWorldChange, ToolUtils.ToolRunner {
     private record DelayedTask(long packedChunkPos, Supplier<RunningTask> task){}
     private record RunningTask(long packedChunkPos, CompletableFuture<TaskResult> task){}
     private record TaskResult(long packedChunkPos, ArrayList<BlockPos> result){}
@@ -118,9 +118,9 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
         canSpawnPoses.clear();
     }
     private void addDelayedTask(Level world, ChunkPos chunkPos, LevelLightEngine light){
-        Combined3x3Chunk chunks = Combined3x3Chunk.createCentered(world, chunkPos.x(), chunkPos.z());
+        Combined3x3Chunk chunks = Combined3x3Chunk.createCentered(world, chunkPos.x, chunkPos.z);
         if(chunks == null) return;
-        long packedChunkPos = chunkPos.pack();
+        long packedChunkPos = Packed.packChunkPos(chunkPos);
         delayedTasks.add(new DelayedTask(packedChunkPos, ()->testChunkAsync(chunks, light, packedChunkPos)));
     }
     public void resetData(@NotNull Level world, @NotNull Vec3 playerPos){
@@ -134,7 +134,7 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
         ChunkPos centerChunkPos = chunk.getPos();
         for(int dx = -1; dx <= 1; ++dx)
             for(int dz = -1; dz <= 1; ++dz)
-                addDelayedTask(level, new ChunkPos(centerChunkPos.x() + dx, centerChunkPos.z() + dz), level.getLightEngine());
+                addDelayedTask(level, new ChunkPos(centerChunkPos.x + dx, centerChunkPos.z + dz), level.getLightEngine());
     }
     @Override public void close() {
         clearData();
@@ -206,7 +206,7 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
         InGameManager manager = InGameManager.get();
         if(manager != null) resetData(manager.level, manager.playerPos());
     }
-    @Override public void afterLevelChange(@NonNull Minecraft minecraftClient, @NonNull ClientLevel clientWorld) {clearData();}
+    @Override public void afterWorldChange(@NonNull Minecraft minecraftClient, @NonNull ClientLevel clientWorld) {clearData();}
     
     private void tryPutDelayed(Level world, int x, int z){
         Combined3x3Chunk chunk = Combined3x3Chunk.createCentered(world, x, z);

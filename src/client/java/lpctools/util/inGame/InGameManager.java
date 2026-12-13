@@ -9,6 +9,7 @@ import lpctools.mixin.client.accessors.MultiPlayerGameModeAccessor;
 import lpctools.mixinData.MixinData;
 import lpctools.mixinData.MultiPlayerGameModeExtraData;
 import lpctools.util.MathUtils;
+import lpctools.util.Packed;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -29,7 +30,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -106,10 +107,9 @@ public class InGameManager {
 	public MultiPlayerGameModeExtraData gameModeExtraData() { return MixinData.getData(gameMode); }
 	public @NotNull InteractionResult useItemOn(InteractionHand hand, BlockHitResult hitResult) { return gameMode.useItemOn(player, hand, hitResult); }
 	public @NotNull InteractionResult useItemOn(InteractionHand hand, BlockPos pos) { return useItemOn(hand, new BlockHitResult(Vec3.atCenterOf(pos), Direction.DOWN, pos.immutable(), false)); }
-	public @NotNull InteractionResult interact(Entity entity, EntityHitResult hitResult, InteractionHand hand) { return gameMode.interact(player, entity, hitResult, hand); }
-	public @NotNull InteractionResult interact(Entity entity, InteractionHand hand) { return interact(entity, new EntityHitResult(entity), hand); }
+	public @NotNull InteractionResult interact(Entity entity, InteractionHand hand) { return gameMode.interact(player, entity, hand); }
 	public void attack(Entity entity) { gameMode.attack(player, entity); }
-	public void handleContainerInput(int containerId, int slotNum, int buttonNum, ContainerInput containerInput) { gameMode.handleContainerInput(containerId, slotNum, buttonNum, containerInput, player); }
+	public void handleContainerInput(int containerId, int slotNum, int buttonNum, ClickType clickType) { gameMode.handleInventoryMouseClick(containerId, slotNum, buttonNum, clickType, player); }
 	public boolean startDestroyBlock(BlockPos pos, Direction direction) { return gameMode.startDestroyBlock(pos, direction); }
 	public boolean continueDestroyBlock(BlockPos pos, Direction direction) { return gameMode.continueDestroyBlock(pos, direction); }
 	public void stopDestroyBlock() { gameMode.stopDestroyBlock(); }
@@ -138,8 +138,8 @@ public class InGameManager {
 	public boolean noBlockCollision(AABB aabb) { return level.noBlockCollision(null, aabb); }
 	public boolean isLoaded(BlockPos pos) { return level.isLoaded(pos); }
 	public boolean isLoaded(int x, int z) { return level.getChunkSource().hasChunk(x, z); }
-	public boolean isLoaded(ChunkPos chunkPos) { return isLoaded(chunkPos.x(), chunkPos.z()); }
-	public boolean isLoadedIgnoreHeight(BlockPos pos) { return isLoaded(ChunkPos.containing(pos)); }
+	public boolean isLoaded(ChunkPos chunkPos) { return isLoaded(chunkPos.x, chunkPos.z); }
+	public boolean isLoadedIgnoreHeight(BlockPos pos) { return isLoaded(Packed.getSectionCoord(pos.getX()), Packed.getSectionCoord(pos.getZ())); }
 
 	public ClientPacketListener getConnection() { return player.connection; }
 	public void send(final Packet<?> packet) { getConnection().send(packet); }

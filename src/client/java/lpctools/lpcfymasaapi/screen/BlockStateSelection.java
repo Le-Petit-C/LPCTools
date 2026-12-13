@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.screen;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
@@ -211,7 +212,9 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 		}
 
 		@Override public void forAllStates(Consumer<BlockState> consumer) {
-			forAllStatesRecurse(symbol, 0, consumer);
+			//noinspection unchecked
+			StateHolderAccessor<Block, BlockState> accessor = (StateHolderAccessor<Block, BlockState>) symbol;
+			forAllStatesRecurse(ImmutableList.copyOf(accessor.getValues().reference2ObjectEntrySet()), symbol, 0, consumer);
 		}
 
 		@Override public Component name() {
@@ -253,17 +256,16 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 			else return BlockStateSelection.ofState(possible);
 		}
 
-		private void forAllStatesRecurse(BlockState state, int depth, Consumer<BlockState> consumer) {
+		private void forAllStatesRecurse(List<? extends Map.Entry<Property<?>, Comparable<?>>> properties, BlockState state, int depth, Consumer<BlockState> consumer) {
 			// noinspection unchecked
 			StateHolderAccessor<Block, BlockState> accessor = (StateHolderAccessor<Block, BlockState>) state;
-			Property<?>[] properties = accessor.getPropertyKeys();
-			if(depth == properties.length) consumer.accept(state);
+			if(depth == properties.size()) consumer.accept(state);
 			else {
-				Property<?> property = properties[depth];
-				if(requiredProperties.containsKey(property)) forAllStatesRecurse(state, depth + 1, consumer);
+				Map.Entry<Property<?>, Comparable<?>> entry = properties.get(depth);
+				if(requiredProperties.containsKey(entry.getKey())) forAllStatesRecurse(properties, state, depth + 1, consumer);
 				else {
-					for(int i = 0, iMax = property.getPossibleValues().size(); i < iMax; ++i)
-						forAllStatesRecurse(accessor.lpcTools$setValueInternalEx(depth, i), depth + 1, consumer);
+					for(int i = 0, iMax = entry.getKey().getPossibleValues().size(); i < iMax; ++i)
+						forAllStatesRecurse(properties, accessor.lpcTools$setValueInternalEx(entry.getKey(), i), depth + 1, consumer);
 				}
 			}
 		}

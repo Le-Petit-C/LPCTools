@@ -11,7 +11,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -24,9 +24,9 @@ public class InGameUtils {
 		inv.setSelectedItem(offHandStack);
 	}
 	public static void swapHandsMenuStyle(LocalPlayer player, MultiPlayerGameMode gameMode) {
-		gameMode.handleContainerInput(player.containerMenu.containerId,
+		gameMode.handleInventoryMouseClick(player.containerMenu.containerId,
 			MixinData.getData(player.containerMenu).getHotbarStartIndexOrDefault() + player.getInventory().getSelectedSlot(),
-			Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
+			Inventory.SLOT_OFFHAND, ClickType.SWAP, player);
 	}
 	public static void swapHandsAutoStyle(LocalPlayer player, MultiPlayerGameMode gameMode) {
 		if(Minecraft.getInstance().screen != null) swapHandsMenuStyle(player, gameMode);

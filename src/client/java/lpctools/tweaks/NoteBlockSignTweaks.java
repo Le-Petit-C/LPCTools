@@ -1,26 +1,21 @@
 package lpctools.tweaks;
 
 import com.google.common.primitives.Doubles;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import lpctools.generic.GenericUtils;
 import lpctools.lpcfymasaapi.Registries;
-import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanHotkeyConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.ThirdListConfig;
-import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCUniqueConfigBase;
-import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import lpctools.mixin.client.accessors.AbstractSoundInstanceAccessor;
 import lpctools.util.Packed;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -37,7 +32,6 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.apache.commons.lang3.math.Fraction;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
@@ -130,7 +124,7 @@ public class NoteBlockSignTweaks {
 
 	private static class SignMarkHandler implements
 		Registries.BetweenRenderFrames,
-		ClientLevelEvents.AfterClientLevelChange,
+		ClientWorldEvents.AfterClientWorldChange,
 		Registries.ClientWorldChunkSetBlockState,
 		ClientChunkEvents.Unload,
 		ClientChunkEvents.Load,
@@ -262,7 +256,7 @@ public class NoteBlockSignTweaks {
 			return chunkedGetOrDefault(markCache, noteBlockPos, NoteMark.NONE);
 		}
 
-		@Override public void afterLevelChange(@NonNull Minecraft client, @NonNull ClientLevel level) {
+		@Override public void afterWorldChange(@NonNull Minecraft client, @NonNull ClientLevel level) {
 			pending.clear();
 			markCache.clear();
 		}
@@ -291,13 +285,13 @@ public class NoteBlockSignTweaks {
 		@Override public void onChunkUnload(@NonNull ClientLevel level, @NonNull LevelChunk chunk) {
 			// 先把整张 map 从 delayCache 里摘出来再迭代：下面的 removeConnectedPos 会删 delayCache 的元素，
 			// 边迭代边删会漏掉部分 key（fastutil 的迭代器不是 fail-fast，不抛异常，只会静默漏）
-			Int2ObjectOpenHashMap<NoteMark> map = markCache.remove(chunk.getPos().pack());
+			Int2ObjectOpenHashMap<NoteMark> map = markCache.remove(chunk.getPos().toLong());
 			if(map == null) return;
 			var it = map.keySet().iterator();
 			ChunkPos chunkPos = chunk.getPos();
 			BlockPos.MutableBlockPos mutable1 = new BlockPos.MutableBlockPos();
 			BlockPos.MutableBlockPos mutable2 = new BlockPos.MutableBlockPos();
-			int chunkStartX = chunkPos.x() * 16, chunkStartZ = chunkPos.z() * 16;
+			int chunkStartX = chunkPos.x * 16, chunkStartZ = chunkPos.z * 16;
 			// 连通组可能跨区块：本区块卸载后，邻区块里与它相邻的那些位置的组会变，也要一并失效
 			// （方向与 onChunkLoad 的边境扫描正好对称）
 			while (it.hasNext()) {

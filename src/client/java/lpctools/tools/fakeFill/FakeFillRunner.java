@@ -16,8 +16,8 @@ import lpctools.util.data.minecraft.*;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -44,7 +44,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState, ClientChunkEvents.Load, ClientChunkEvents.Unload,
-    BeforeClientboundLevelChunkWithLightPacketHandle, ClientLevelEvents.AfterClientLevelChange, ClientTickEvents.EndTick,
+    BeforeClientboundLevelChunkWithLightPacketHandle, ClientWorldEvents.AfterClientWorldChange, ClientTickEvents.EndTick,
     ClientEntityEvents.Load, ToolUtils.ToolRunner, QuietAutoCloseable {
 
     @Override public void onClientWorldChunkSetBlockState(LevelChunk chunk, BlockPos pos,
@@ -94,7 +94,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
 
     @Override public void onChunkUnload(@NonNull ClientLevel level, @NonNull LevelChunk chunk) {
         ChunkPos pos = chunk.getPos();
-        int x = pos.x(), z = pos.z();
+        int x = pos.x, z = pos.z;
         taskInstance.cancelTask(x, z);
         chunkData.remove(x, z);
     }
@@ -131,7 +131,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         Registries.AFTER_CLIENT_LEVEL_CHANGE.register(this, b);
     }
 
-    @Override public void afterLevelChange(@NonNull Minecraft client, @NonNull ClientLevel level) {
+    @Override public void afterWorldChange(@NonNull Minecraft client, @NonNull ClientLevel level) {
         taskInstance.clearTasks();
         chunkData.clear();
         entitiesPendingCheck.clear();
@@ -297,7 +297,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
 
     private void scheduleInit(LevelChunk chunk) {
         ChunkPos pos = chunk.getPos();
-        taskInstance.scheduleTask(pos.x(), pos.z(), callback -> prepareInit(chunk, callback))
+        taskInstance.scheduleTask(pos.x, pos.z, callback -> prepareInit(chunk, callback))
             .exceptionally(_->{
                 chunkData.remove(pos);
                 return null;
@@ -428,8 +428,8 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         if (chunk.getLevel() instanceof ClientLevel level) {
             ChunkPos pos = chunk.getPos();
             level.setSectionRangeDirty(
-                pos.x() - 1, level.getMinSectionY(), pos.z() - 1,
-                pos.x() + 1, level.getMaxSectionY(), pos.z() + 1
+                pos.x - 1, level.getMinSectionY(), pos.z - 1,
+                pos.x + 1, level.getMaxSectionY(), pos.z + 1
             );
         }
     }
@@ -558,7 +558,7 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
             LevelChunkSection[] sections = new LevelChunkSection[source.length];
             for(int i = 0; i < source.length; ++i) sections[i] = source[i].copy();
             ChunkPos pos = chunk.getPos();
-            return new ChunkSnapshot(pos.x(), pos.z(), sections);
+            return new ChunkSnapshot(pos.x, pos.z, sections);
         }
     }
 

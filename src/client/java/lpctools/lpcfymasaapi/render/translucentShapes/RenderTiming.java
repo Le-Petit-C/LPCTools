@@ -12,8 +12,8 @@ public enum RenderTiming implements IUnregistrableRegistryBase<Iterable<RenderIn
 	START_MAIN(Registries.START_MAIN, timing->_->timing.forEachRender()),
 	// TODO(1.21.11 适配): 26.1 的 LevelRenderEvents 里这两个事件在 1.21.11 的 WorldRenderEvents 中没有同名项。
 	//  这里故意保留上游的 Registries 名字，让编译错误指出需要决策的位置（大概率对应 AFTER_ENTITIES / BEFORE_TRANSLUCENT）。
-	AFTER_ENTITIES(Registries.AFTER_TRANSLUCENT_FEATURES, timing->_->timing.forEachRender()),
-	BEFORE_TRANSLUCENT(Registries.BEFORE_TRANSLUCENT_TERRAIN, timing->_->timing.forEachRender()),
+	AFTER_ENTITIES(Registries.AFTER_ENTITIES, timing->_->timing.forEachRender()),
+	BEFORE_TRANSLUCENT(Registries.BEFORE_TRANSLUCENT, timing->_->timing.forEachRender()),
 	BEFORE_BLOCK_OUTLINE(Registries.BEFORE_BLOCK_OUTLINE, timing->(_, _)->{timing.forEachRender(); return true;}),
 	END_MAIN(Registries.END_MAIN, timing->_->timing.forEachRender());
 	<T> RenderTiming(UnregistrableRegistry<T> registry, Function<RenderTiming, T> mappingFunction) {

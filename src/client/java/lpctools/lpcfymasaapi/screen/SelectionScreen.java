@@ -3,7 +3,7 @@ package lpctools.lpcfymasaapi.screen;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.render.GuiContext;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
@@ -188,14 +188,14 @@ public class SelectionScreen<T> extends GuiBase {
 		this.callback = callback;
 	}
 	
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	@Override public void render(@NonNull GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		var client = Minecraft.getInstance();
 		double dMouseX = client.mouseHandler.getScaledXPos(client.getWindow());
 		double dMouseY = client.mouseHandler.getScaledYPos(client.getWindow());
 		tickScrollBarInfo(scrollBarInfo, millisTimer);
 		var parent = getParent();
-		if(parent != null) parent.extractRenderState(context, -1, -1, deltaTicks);
-		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		if(parent != null) parent.render(context, -1, -1, deltaTicks);
+		super.render(context, mouseX, mouseY, deltaTicks);
 		double position = ScrollBarInfo.getPosition(scrollBarInfo);
 		int startIndex = getListIndexAtX(position, 0), endIndex = getListIndexAtX(position + getScreenWidth(), optionList.size() - 1);
 		GuiContext malilibContext = GuiContext.fromGuiGraphics(context);

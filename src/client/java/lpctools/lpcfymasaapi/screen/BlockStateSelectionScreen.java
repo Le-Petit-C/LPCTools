@@ -6,7 +6,7 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -272,14 +272,14 @@ public class BlockStateSelectionScreen extends GuiBase {
 		return true;
 	}
 
-	@Override public void extractRenderState(@NonNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks) {
+	@Override public void render(@NonNull GuiGraphics drawContext, int mouseX, int mouseY, float partialTicks) {
 		if(needInitGui) {
 			initGui();
 			needInitGui = false;
 		}
 		Screen parent = getParent();
-		if(parent != null) parent.extractRenderState(drawContext, 0, 0, partialTicks);
-		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+		if(parent != null) parent.render(drawContext, 0, 0, partialTicks);
+		super.render(drawContext, mouseX, mouseY, partialTicks);
 		int y = y0;
 		for(int i = 0, iMax = Math.min(height, stateSelections.size() - shift); i < iMax; ++i) {
 			int x = x0;
