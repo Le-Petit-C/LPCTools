@@ -28,7 +28,6 @@ import lpctools.script.suppliers.ItemStack.*;
 import lpctools.script.suppliers.Iterable.*;
 import lpctools.script.suppliers.Random.*;
 import lpctools.script.suppliers.String.*;
-import lpctools.script.suppliers.TagKey.ConstantTagKey;
 import lpctools.script.suppliers.Task.InteractBlockTask;
 import lpctools.script.suppliers.Task.MineBlockTask;
 import lpctools.script.suppliers.Task.PlaceBlockTask;
@@ -37,7 +36,6 @@ import lpctools.script.suppliers.Vec3d.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -188,7 +186,6 @@ public class ScriptSupplierLake {
 		registerType(BooleanProperty.class, ConstantBooleanBlockProperty::new, "booleanBlockProperty");
 		registerType(IntegerProperty.class, ConstantIntegerBlockProperty::new, "integerBlockProperty");
 		registerType(EnumProperty.class, ConstantEnumBlockProperty::new, "enumBlockProperty");
-		registerType(TagKey.class, ConstantTagKey::new, "tagKey");
 		registerType(CompletableFuture.class, parent -> new Null<>(parent, CompletableFuture.class), "task");
 	}
 	
@@ -330,8 +327,6 @@ public class ScriptSupplierLake {
 		registerPrecise("constantIntegerBlockProperty", IntegerProperty.class, ConstantIntegerBlockProperty.class, ConstantIntegerBlockProperty::new);
 		//注册enumBlockProperty suppliers
 		registerPrecise("constantEnumBlockProperty", EnumProperty.class, ConstantEnumBlockProperty.class, ConstantEnumBlockProperty::new);
-		//注册tagKey suppliers
-		registerPrecise("constantTagKey", TagKey.class, ConstantTagKey.class, ConstantTagKey::new);
 		//Copilot不愧是世界上最好用的编程工具
 	}
 	

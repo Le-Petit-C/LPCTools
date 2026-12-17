@@ -67,7 +67,6 @@
     "MASAMixins.muteableConfigDefaults.ConfigStringListMixin",
     "recorders.AbstractContainerMenuMixin",
     "recorders.MultiPlayerGameModeMixin",
-    "scriptMixins.TagKeyMixin",
     "scriptMixins.propertiesMixin.BooleanPropertyRegisterMixin",
     "scriptMixins.propertiesMixin.EnumPropertyMixin",
     "scriptMixins.propertiesMixin.IntegerPropertyRegisterMixin",
