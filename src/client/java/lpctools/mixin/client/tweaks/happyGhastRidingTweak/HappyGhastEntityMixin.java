@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import static com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread;
 
-@Mixin(value = HappyGhast.class, remap = false)
+@Mixin(value = HappyGhast.class)
 public class HappyGhastEntityMixin {
     @Redirect(method = "getRiddenInput", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getXRot()F"))
     float setPitch(Player instance){
