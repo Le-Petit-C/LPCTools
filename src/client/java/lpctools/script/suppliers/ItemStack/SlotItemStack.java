@@ -3,6 +3,7 @@ package lpctools.script.suppliers.ItemStack;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.mojang.blaze3d.platform.InputConstants;
 import lpctools.script.CompileEnvironment;
 import lpctools.script.IScriptWithSubScript;
 import lpctools.script.editScreen.WidthAutoAdjustButtonGeneric;
@@ -38,7 +39,14 @@ public class SlotItemStack extends AbstractSupplierWithTypeDeterminedSubSupplier
 		if(cycleButton == null) {
 			cycleButton = new WidthAutoAdjustButtonGeneric(getDisplayWidget(), 0, 0, 20, getter.name.getString(), null);
 			cycleButton.setActionListener((_, mouseButton)->{
-				getter = getter.cycle(mouseButton == 0);
+				boolean forward;
+				switch (mouseButton) {
+					case InputConstants.MOUSE_BUTTON_LEFT -> forward = true;
+					case InputConstants.MOUSE_BUTTON_RIGHT -> forward = false;
+					default -> { return true; }
+				}
+				getter = getter.cycle(forward);
+				cycleButton.setDisplayString(getter.name.getString());
 				return true;
 			});
 		}
