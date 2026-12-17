@@ -32,9 +32,9 @@ public class ClientPacketListenerMixin {
 		};
 	}
 	@WrapOperation(method = "handleMerchantOffers", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/MerchantMenu;setCanRestock(Z)V"))
-	void onMerchantOffersUpdated(MerchantMenu instance, boolean canRestock, Operation<Void> original, @Local(name = "merchantMenu") MerchantMenu merchantMenu) {
+	void onMerchantOffersUpdated(MerchantMenu instance, boolean canRestock, Operation<Void> original) {
 		original.call(instance, canRestock);
-		Registries.CLIENT_MERCHANT_OFFERS_UPDATED.runner().onMerchantOffersUpdated(merchantMenu);
+		Registries.CLIENT_MERCHANT_OFFERS_UPDATED.runner().onMerchantOffersUpdated(instance);
 	}
 	// 标签同步：多人下由本条包 apply，单人下客户端不 apply（与服务端共用注册表，服务端已先行绑定），
 	// 两种情况到这里标签都是最新的
