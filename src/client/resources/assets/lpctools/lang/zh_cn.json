@@ -133,6 +133,8 @@
 	"lpctools.configs.generic.functionalBlocks.comment": "具有交互功能（如可右键使用）的方块列表，用于工具判断哪些方块应视为有功能\n例如可用于判断在一个方块侧面放置其他方块时是否需要潜行",
 	"lpctools.configs.generic.functionalBlocks.block.name": "",
 	"lpctools.configs.generic.functionalBlocks.block.comment": "一个具有交互功能的方块",
+	"lpctools.configs.generic.malilibConfigSwitcherParentLostFix.name": "修复 malilib 配置切换器丢失父界面",
+	"lpctools.configs.generic.malilibConfigSwitcherParentLostFix.comment": "通过配置切换器跳转到其他使用 malilib 的 mod 的配置界面时，继承当前配置界面的父界面\n例如从 ModMenu 进入后切换了 mod，按 Esc 仍会回到 ModMenu，而不是丢失原来的返回目标",
 	"lpctools.configs.tools.title": "工具",
 	"lpctools.tools.enableNotification": "工具 %s §a开启§f",
 	"lpctools.tools.disableNotification": "工具 %s §c关闭§f",

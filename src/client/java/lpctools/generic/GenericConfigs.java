@@ -61,6 +61,7 @@ public class GenericConfigs {
     static {addConfig(OperationSpeedLimit.limitOperationSpeed);}
     static {addConfig(Bypassing.bypassing);}
     public static final FunctionalBlocks functionalBlocks = addConfigEx(l->new FunctionalBlocks(l, "functionalBlocks"));
+    public static final BooleanConfig malilibConfigSwitcherParentLostFix = addBooleanConfig("malilibConfigSwitcherParentLostFix", false);
     static {listStack.pop();}
     
     private static double hitBoxClamp(double x) {

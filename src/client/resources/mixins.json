@@ -60,6 +60,7 @@
     "events.ClientPacketListenerMixin",
     "events.WorldChunkMixin",
     "MASAMixins.ButtonGenericMixin",
+    "MASAMixins.GuiConfigsBaseMixin",
     "MASAMixins.WidgetConfigOptionBaseMixin",
     "MASAMixins.WidgetConfigOptionMixin",
     "MASAMixins.litematicaMixin.DataManagerMixin",
