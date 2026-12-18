@@ -34,16 +34,17 @@
 	"depends": {
 		"fabricloader": "*",
 		"minecraft": [
-			"26.4"
+			"26.4",
+			"26.4.1"
 		],
 		"java": ">=25",
 		"malilib": "*",
 		"fabric-api": "*"
 	},
 	"suggests": {
-		"malilib": "0.31.0",
-		"minihud": "0.42.0",
-		"litematica": "0.30.0",
-		"tweakeroo": "0.31.0"
+		"malilib": "0.31.1",
+		"minihud": "0.42.1",
+		"litematica": "0.30.1",
+		"tweakeroo": "0.31.2"
 	}
 }
