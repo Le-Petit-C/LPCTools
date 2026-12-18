@@ -51,7 +51,7 @@ public class ScriptConfig extends WrappedThirdListConfig implements AutoCloseabl
 		editButton.setListener((button, mouseButton) -> script.openEditScreen());
 		variableClearButton.setListener((button, mouseButton) -> {
 			clearStaticVariables();
-			getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.scripts.script.clearVariables.info"), 2000));
+			getPage().applyToScreenIfCurrent(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.scripts.script.clearVariables.info"), 2000));
 		});
 		exceptionButton.setListener((button, mouseButton) -> script.clearExceptions());
 	}
