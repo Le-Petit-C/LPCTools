@@ -133,6 +133,8 @@
 	"lpctools.configs.generic.functionalBlocks.comment": "具有互動功能（如可右鍵使用）的方塊清單，用於工具判斷哪些方塊應視為有功能\n例如可用於判斷在一個方塊側面放置其他方塊時是否需要潛行",
 	"lpctools.configs.generic.functionalBlocks.block.name": "",
 	"lpctools.configs.generic.functionalBlocks.block.comment": "一個具有互動功能的方塊",
+	"lpctools.configs.generic.malilibConfigSwitcherParentLostFix.name": "修復 malilib 設定切換器遺失父介面",
+	"lpctools.configs.generic.malilibConfigSwitcherParentLostFix.comment": "透過設定切換器跳轉到其他使用 malilib 的模組的設定介面時，繼承目前設定介面的父介面\n例如從 ModMenu 進入後切換了模組，按 Esc 仍會回到 ModMenu，而不是遺失原本的返回目標",
 	"lpctools.configs.tools.title": "工具",
 	"lpctools.tools.enableNotification": "工具 %s §a開啟§f",
 	"lpctools.tools.disableNotification": "工具 %s §c關閉§f",

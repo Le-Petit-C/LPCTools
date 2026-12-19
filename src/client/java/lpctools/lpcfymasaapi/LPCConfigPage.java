@@ -23,11 +23,10 @@ import lpctools.lpcfymasaapi.interfaces.ILPCConfigBase;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.util.GuiUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,27 +67,23 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
     }
     @Override public void onConfigsChanged() {save();}
     //显示当前页面
-    public void showPage(Screen parent){
-        if(pageInstance != null) pageInstance.onClose();
-        pageInstance = new ConfigPageInstance();
-        pageInstance.setParent(parent);
-        if(Minecraft.getInstance().gui.screen() != pageInstance)
-            GuiBase.openGui(pageInstance);
-    }
+    public void showPage(){ GuiBase.openGui(new PageScreen()); }
     private boolean needUpdate = true;
     //将当前页面标记为需要刷新
     public void markNeedUpdate(){needUpdate = true;}
     public void markNeedUpdate(boolean b){needUpdate |= b;}
     //获取当前列
     public LPCConfigList getList(){return lists.get(selectedIndex);}
-    @Override public ConfigPageInstance get() {
-        if(pageInstance == null) pageInstance = new ConfigPageInstance();
-        pageInstance.setTitle(String.format(getTitleTranslation(), modReference.getModVersion()));
-        return pageInstance;
+    @Override public PageScreen get() {
+        var res = new PageScreen();
+        res.setTitle(String.format(getTitleTranslation(), modReference.getModVersion()));
+        return res;
     }
-    public @Nullable ConfigPageInstance getPageInstance(){return pageInstance;}
-    public void applyToPageInstanceIfNotNull(Consumer<ConfigPageInstance> consumer){
-        if(pageInstance != null) consumer.accept(pageInstance);
+    public void applyToScreenIfCurrent(Consumer<PageScreen> consumer){
+        if(Minecraft.getInstance().gui instanceof Gui gui
+            && gui.screen() instanceof PageScreen screen
+            && screen.getPage() == this)
+            consumer.accept(screen);
     }
     //保存和加载已有的全部配置文件内容
     //如果文件中有目前未注册的配置项，不理它但是保留
@@ -147,7 +142,6 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
     private final @NotNull ArrayList<LPCConfigList> lists = new ArrayList<>();
     private final @NotNull ArrayList<Integer> widgetPosition = new ArrayList<>();
     private int selectedIndex = 0;
-    private @Nullable ConfigPageInstance pageInstance;
     private void afterInit(){
         ConfigManager.getInstance().registerConfigHandler(modReference.modId, this);
         Registry.CONFIG_SCREEN.registerConfigScreenFactory(new ModInfo(modReference.modId, modReference.modName, this));
@@ -167,7 +161,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
     @Override public void setAlignedIndent(int indent) {this.indent = indent;}
     @Override public int getAlignedIndent() {return indent;}
     
-    public class ConfigPageInstance extends GuiConfigsBase{
+    public class PageScreen extends GuiConfigsBase{
         private final Object2LongOpenHashMap<WidgetBase> infoWidgets = new Object2LongOpenHashMap<>();
         @Override public void initGui() {
             super.initGui();
@@ -203,9 +197,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
 
         @Override protected boolean useKeybindSearch() {return lists.get(selectedIndex).hasHotkeyConfig();}
 
-        ConfigPageInstance() {
-            super(10, 50, modReference.modId, null, "");
-        }
+        PageScreen() { super(10, 50, modReference.modId, null, ""); }
         
         @Override public boolean isPauseScreen() {return shouldPause;}
         
@@ -226,6 +218,8 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
                 widget.markConfigsModified();
         }
 
+        LPCConfigPage getPage() { return LPCConfigPage.this; }
+
         @Override public void extractRenderState(@NotNull GuiGraphicsExtractor extractor) {
             if(needUpdate) {
                 initGui();
@@ -236,7 +230,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
             GuiUtils.renderInfoWidgets(infoWidgets, extractor);
         }
         
-        private record ButtonListener(int index, ConfigPageInstance parent) implements IButtonActionListenHandler {
+        private record ButtonListener(int index, PageScreen parent) implements IButtonActionListenHandler {
             @Override public void listenAction(ButtonBase button, int mouseButton) { parent.select(index); }
         }
     }

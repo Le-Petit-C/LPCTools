@@ -21,7 +21,7 @@ public class ScriptConfig extends WrappedThirdListConfig implements AutoCloseabl
 		@Override public void getButtonOptions(ButtonOptionArrayList res) {
 			res.add(new ButtonOption(
 				1,
-				((button, mouseButton) -> toggleBooleanValue()),
+				((_, _) -> toggleBooleanValue()),
 				()-> "lpctools.configs.scripts.scripts." + (getBooleanValue() ? "enabled" : "disabled"),
 				buttonGenericAllocator)
 			);
@@ -48,12 +48,12 @@ public class ScriptConfig extends WrappedThirdListConfig implements AutoCloseabl
 		scriptId.setValueFromString(script.getId());
 		scriptId.setValueChangeCallback(()->script.setId(scriptId.getStringValue()));
 		isEnabled.setValueChangeCallback(()->script.enable(isEnabled.getBooleanValue()));
-		editButton.setListener((button, mouseButton) -> script.openEditScreen());
-		variableClearButton.setListener((button, mouseButton) -> {
+		editButton.setListener((_, _) -> script.openEditScreen());
+		variableClearButton.setListener((_, _) -> {
 			clearStaticVariables();
-			getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.scripts.script.clearVariables.info"), 2000));
+			getPage().applyToScreenIfCurrent(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.scripts.script.clearVariables.info"), 2000));
 		});
-		exceptionButton.setListener((button, mouseButton) -> script.clearExceptions());
+		exceptionButton.setListener((_, _) -> script.clearExceptions());
 	}
 	
 	public void clearStaticVariables(){
@@ -74,7 +74,7 @@ public class ScriptConfig extends WrappedThirdListConfig implements AutoCloseabl
 			else {
 				res.add(new ButtonOption(
 					-1,
-					((button, mouseButton) -> isEnabled.toggleBooleanValue()),
+					((_, _) -> isEnabled.toggleBooleanValue()),
 					()-> (isEnabled.getBooleanValue() ?"§2O": "§4X"),
 					buttonGenericAllocator)
 				);
