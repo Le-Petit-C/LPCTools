@@ -133,6 +133,8 @@
 	"lpctools.configs.generic.functionalBlocks.comment": "Blocks that have an interaction function (e.g. can be right-clicked). Used by tools to decide which blocks to treat as functional\nFor example, it can be used to determine whether sneaking is needed when placing other blocks against the side of a block",
 	"lpctools.configs.generic.functionalBlocks.block.name": "",
 	"lpctools.configs.generic.functionalBlocks.block.comment": "A Block with Interaction Function",
+	"lpctools.configs.generic.malilibConfigSwitcherParentLostFix.name": "Fix Parent Screen Loss in malilib Config Switcher",
+	"lpctools.configs.generic.malilibConfigSwitcherParentLostFix.comment": "Inherits the current config screen's parent when switching to another malilib-family mod through the config switcher\nFor example, after opening from ModMenu and switching mods, pressing Esc still returns to ModMenu instead of losing the original return target",
 	"lpctools.configs.tools.title": "Tools",
 	"lpctools.tools.enableNotification": "Tool %s §aON§f",
 	"lpctools.tools.disableNotification": "Tool %s §cOFF§f",

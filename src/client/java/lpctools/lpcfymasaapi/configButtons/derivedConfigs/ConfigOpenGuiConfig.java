@@ -6,7 +6,6 @@ import fi.dy.masa.malilib.hotkeys.KeyAction;
 import lpctools.lpcfymasaapi.LPCConfigPage;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.HotkeyConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
-import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,7 +15,7 @@ public class ConfigOpenGuiConfig extends HotkeyConfig {
     }
     private record ConfigOpenGuiConfigInstance(LPCConfigPage page) implements IHotkeyCallback{
         @Override public boolean onKeyAction(KeyAction action, IKeybind key) {
-            page.showPage(Minecraft.getInstance().gui.screen());
+            page.showPage();
             return true;
         }
     }

@@ -58,6 +58,6 @@ public class TradeReroller {
 			defaultStrings.sort(String::compareTo);
 		}
 		((ConfigStringListAccessor)targetEnchantments).setDefaultValue(ImmutableList.copyOf(defaultStrings));
-		Minecraft.getInstance().schedule(()->targetEnchantments.getPage().applyToPageInstanceIfNotNull(LPCConfigPage.ConfigPageInstance::initGui));
+		Minecraft.getInstance().schedule(()->targetEnchantments.getPage().applyToScreenIfCurrent(LPCConfigPage.PageScreen::initGui));
 	}
 }
