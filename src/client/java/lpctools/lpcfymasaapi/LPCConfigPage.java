@@ -23,7 +23,6 @@ import lpctools.lpcfymasaapi.interfaces.ILPCConfigBase;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.util.GuiUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
@@ -80,8 +79,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
         return res;
     }
     public void applyToScreenIfCurrent(Consumer<PageScreen> consumer) {
-        if(Minecraft.getInstance().gui instanceof Gui gui
-            && gui.screen() instanceof PageScreen screen
+        if(Minecraft.getInstance().screen instanceof PageScreen screen
             && screen.getPage() == this)
             consumer.accept(screen);
     }
