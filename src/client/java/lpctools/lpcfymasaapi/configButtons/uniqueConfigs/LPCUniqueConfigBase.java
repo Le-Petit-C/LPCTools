@@ -1,7 +1,6 @@
 package lpctools.lpcfymasaapi.configButtons.uniqueConfigs;
 
 import fi.dy.masa.malilib.config.*;
-import lpctools.lpcfymasaapi.LPCConfigPage;
 import lpctools.lpcfymasaapi.interfaces.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,8 +34,7 @@ public abstract class LPCUniqueConfigBase implements ILPCUniqueConfigBase {
     @Override public void setComment(@NotNull String comment) {this.comment = comment;}
     @Override public void onValueChanged() {
         if(callback != null) callback.onValueChanged();
-        LPCConfigPage.ConfigPageInstance instance = getPage().getPageInstance();
-        if(instance != null) instance.markConfigsModified();
+        getPage().markConfigsModified();
         getPage().markNeedUpdate();
     }
     @Override public void setValueChangeCallback(@Nullable ILPCValueChangeCallback callback) {

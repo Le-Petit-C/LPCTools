@@ -6,12 +6,16 @@ import lpctools.LPCTools;
 import lpctools.lpcfymasaapi.LPCAPIInit;
 import lpctools.mixin.client.accessors.ClientChunkAccessor;
 import lpctools.mixin.client.accessors.ClientChunkMapAccessor;
+import lpctools.mixin.client.accessors.ItemStackAccessor;
 import lpctools.util.javaex.Object2BooleanFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.PatchedDataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -71,20 +75,20 @@ public class DataUtils {
     // 26.x 起物品组件由数据驱动：Item 构造时只登记初始化器，真正的 bindComponents 发生在
     // 服务端资源加载（ReloadableServerResources.updateComponentsAndStaticRegistryTags）时。
     // 所以在尚未进入世界时，item.getDefaultInstance() / new ItemStack(item) 会抛
-    // NullPointerException: Components not bound yet。这里统一退回 EMPTY 兜底。
-    public static @NotNull ItemStack defaultInstanceOrEmpty(Item item){
-        Minecraft client = Minecraft.getInstance();
-        if(client.level == null) return ItemStack.EMPTY;
-        try{
-            return item.getDefaultInstance();
-        }catch(RuntimeException e){
-            return ItemStack.EMPTY;
-        }
+    // NullPointerException: Components not bound yet。
+    // 这里绕过这种创建 ItemStack 的方式直接创建一个可用于渲染的 ItemStack
+    public static ItemStack renderStack(Item item) {
+        return ItemStackAccessor.lpctools$createItemStack(item.builtInRegistryHolder(), 1,
+            new PatchedDataComponentMap(
+                DataComponentMap.builder()
+                    .set(DataComponents.ITEM_MODEL, BuiltInRegistries.ITEM.getKey(item))
+                    .set(DataComponents.ITEM_NAME, Component.translatable(item.getDescriptionId()))
+                    .build()
+            )
+        );
     }
-    // 组件不可用时退回注册名（注册名不依赖组件，恒可用）
-    public static @NotNull String getItemDisplayName(Item item){
-        ItemStack stack = defaultInstanceOrEmpty(item);
-        return stack.isEmpty() ? getItemId(item) : item.getName(stack).getString();
+    public static @NotNull String getItemDisplayName(Item item) {
+        return item.getName(renderStack(item)).getString();
     }
     public static String getBlockId(Block block){return BuiltInRegistries.BLOCK.getKey(block).toString();}
     public static String getEntityTypeId(EntityType<?> entityType){return BuiltInRegistries.ENTITY_TYPE.getKey(entityType).toString();}
