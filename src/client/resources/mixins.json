@@ -58,6 +58,7 @@
     "events.WorldChunkMixin",
     "MASAMixins.ButtonGenericMixin",
     "MASAMixins.GuiConfigsBaseMixin",
+    "MASAMixins.GuiConfigsBaseMixin$GuiConfigsBaseLambdaMixin",
     "MASAMixins.WidgetConfigOptionBaseMixin",
     "MASAMixins.WidgetConfigOptionMixin",
     "MASAMixins.litematicaMixin.DataManagerMixin",
