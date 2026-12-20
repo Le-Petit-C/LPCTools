@@ -44,6 +44,7 @@
     "accessors.BlockItemAccessor",
     "accessors.ConfigStringListAccessor",
     "accessors.EntityAccessor",
+    "accessors.ItemStackAccessor",
     "accessors.LayerRangeAccessor",
     "accessors.LevelAccessor",
     "accessors.LocalPlayerAccessor",

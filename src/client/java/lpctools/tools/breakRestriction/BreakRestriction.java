@@ -2,12 +2,12 @@ package lpctools.tools.breakRestriction;
 
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigListOptionListConfigEx;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.RangeLimitConfig;
-import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockListConfig;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockStateSelectionListConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BooleanHotkeyThirdListConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigList;
 import lpctools.tools.ToolUtils;
 import lpctools.util.javaex.ToBooleanFunction;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
 import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
@@ -25,15 +25,15 @@ public class BreakRestriction {
         }
     });
     static {rangeLimit.setValueChangeCallback(() -> shapeList = rangeLimit.buildShapeList());}
-    public static final ConfigListOptionListConfigEx<ToBooleanFunction<Block>> blockTestMethod = addConfigListOptionListConfigEx("blockTestMethod");
+    public static final ConfigListOptionListConfigEx<ToBooleanFunction<BlockState>> blockTestMethod = addConfigListOptionListConfigEx("blockTestMethod");
     @SuppressWarnings("unused")
-    public static final ILPCConfigList blockTestMethod_none = blockTestMethod.addList("none", block->true);
+    public static final ILPCConfigList blockTestMethod_none = blockTestMethod.addList("none", state->true);
     public static final ILPCConfigList blockTestMethod_whitelist = blockTestMethod.addList("whitelist", BreakRestriction::blockTestByWhitelist);
-    public static final BlockListConfig blockTestWhiteList = addBlockListConfig(blockTestMethod_whitelist, "whitelist", defaultBlockWhitelist);
+    public static final BlockStateSelectionListConfig blockTestWhiteList = blockTestMethod_whitelist.addConfig(new BlockStateSelectionListConfig(blockTestMethod_whitelist, "whitelist", defaultBlockWhitelist));
     public static final ILPCConfigList blockTestMethod_blacklist = blockTestMethod.addList("blacklist", BreakRestriction::blockTestByBlacklist);
-    public static final BlockListConfig blockTestBlackList = addBlockListConfig(blockTestMethod_blacklist, "blacklist", defaultBlockBlacklist);
+    public static final BlockStateSelectionListConfig blockTestBlackList = blockTestMethod_blacklist.addConfig(new BlockStateSelectionListConfig(blockTestMethod_blacklist, "blacklist", defaultBlockBlacklist));
     static {listStack.pop();}
     
-    private static boolean blockTestByWhitelist(Block block){ return blockTestWhiteList.contains(block); }
-    private static boolean blockTestByBlacklist(Block block){ return !blockTestBlackList.contains(block); }
+    private static boolean blockTestByWhitelist(BlockState state){ return blockTestWhiteList.contains(state); }
+    private static boolean blockTestByBlacklist(BlockState state){ return !blockTestBlackList.contains(state); }
 }
