@@ -97,7 +97,7 @@ public class ScriptConfig extends WrappedThirdListConfig implements AutoCloseabl
 	@Override public void setExpanded(boolean expanded) {
 		super.setExpanded(expanded);
 		needResaveScript = true;
-		getPage().get().markConfigsModified();
+		getPage().markConfigsModified();
 	}
 	
 	@Override public void close() {script.close();}

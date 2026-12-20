@@ -186,7 +186,7 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 
 		@Override public List<String> buildHoverStrings() {
 			ArrayList<String> res = new ArrayList<>();
-			res.add(serializeToString() + ", 包括："); // TODO translation key
+			res.add(Component.translatable("lpcfymasaapi.screen.blockStateSelection.tagIncludes", serializeToString()).getString());
 			for(var block : BuiltInRegistries.BLOCK.getTagOrEmpty(tag))
 				res.add(block.value().getName().getString());
 			return res;

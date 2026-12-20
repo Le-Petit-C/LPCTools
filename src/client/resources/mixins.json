@@ -40,10 +40,10 @@
   ],
   "mixins": [
     "accessors.AbstractBlockAccessor",
-    "accessors.BlockItemAccessor",
     "accessors.ConfigStringListAccessor",
     "accessors.EntityAccessor",
     "accessors.KeyboardHandlerAccessor",
+    "accessors.ItemStackAccessor",
     "accessors.LayerRangeAccessor",
     "accessors.LevelAccessor",
     "accessors.LocalPlayerAccessor",
