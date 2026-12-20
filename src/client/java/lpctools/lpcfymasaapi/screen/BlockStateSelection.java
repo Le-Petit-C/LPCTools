@@ -1,10 +1,10 @@
 package lpctools.lpcfymasaapi.screen;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import fi.dy.masa.malilib.render.GuiContext;
-import lpctools.mixin.client.accessors.StateHolderAccessor;
 import lpctools.util.RenderUtils;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.Holder;
@@ -186,7 +186,7 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 
 		@Override public List<String> buildHoverStrings() {
 			ArrayList<String> res = new ArrayList<>();
-			res.add(serializeToString() + ", 包括："); // TODO translation key
+			res.add(Component.translatable("lpcfymasaapi.screen.blockStateSelection.tagIncludes", serializeToString()).getString());
 			for(var block : BuiltInRegistries.BLOCK.getTagOrEmpty(tag))
 				res.add(block.value().getName().getString());
 			return res;
@@ -211,7 +211,11 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 		}
 
 		@Override public void forAllStates(Consumer<BlockState> consumer) {
-			forAllStatesRecurse(symbol, 0, consumer);
+			List<Property<?>> properties;
+			Collection<Property<?>> collection = symbol.getProperties();
+			if(collection instanceof List<Property<?>> list) properties = list;
+			else properties = ImmutableList.copyOf(collection);
+			forAllStatesRecurse(properties, symbol, 0, consumer);
 		}
 
 		@Override public Component name() {
@@ -253,19 +257,19 @@ public interface BlockStateSelection extends Predicate<BlockState> {
 			else return BlockStateSelection.ofState(possible);
 		}
 
-		private void forAllStatesRecurse(BlockState state, int depth, Consumer<BlockState> consumer) {
-			// noinspection unchecked
-			StateHolderAccessor<Block, BlockState> accessor = (StateHolderAccessor<Block, BlockState>) state;
-			Property<?>[] properties = accessor.getPropertyKeys();
-			if(depth == properties.length) consumer.accept(state);
+		private void forAllStatesRecurse(List<Property<?>> properties, BlockState state, int depth, Consumer<BlockState> consumer) {
+			if(depth == properties.size()) consumer.accept(state);
 			else {
-				Property<?> property = properties[depth];
-				if(requiredProperties.containsKey(property)) forAllStatesRecurse(state, depth + 1, consumer);
-				else {
-					for(int i = 0, iMax = property.getPossibleValues().size(); i < iMax; ++i)
-						forAllStatesRecurse(accessor.lpcTools$setValueInternalEx(depth, i), depth + 1, consumer);
-				}
+				Property<?> property = properties.get(depth);
+				if(requiredProperties.containsKey(property)) forAllStatesRecurse(properties, state, depth + 1, consumer);
+				else forAllStatesRecurse_setValueLoop(properties, property, state, depth + 1, consumer);
 			}
+		}
+
+		// 直接循环会报错，<?>泛型无法和<?>泛型匹配。这样子套一层才能不报错。
+		private <T extends Comparable<T>> void forAllStatesRecurse_setValueLoop
+			(List<Property<?>> properties, Property<T> property, BlockState state, int depthPlus, Consumer<BlockState> consumer) {
+			for(var value : property.getPossibleValues()) forAllStatesRecurse(properties, state.setValue(property, value), depthPlus, consumer);
 		}
 
 		/**

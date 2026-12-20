@@ -40,22 +40,22 @@ public class ScriptConfigs {
     @SuppressWarnings("unused")
     public static final ButtonConfig clearScriptTasks = addButtonConfig("clearScriptTasks", (button, mouseButton)->{
         clearScriptTasks();
-        script.getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearScriptTasks.info"), 2000));
+        script.getPage().applyToScreenIfCurrent(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearScriptTasks.info"), 2000));
     });
     @SuppressWarnings("unused")
     public static final ButtonConfig clearGlobalStaticVariables = addButtonConfig("clearGlobalStaticVariables", (button, mouseButton)->{
             clearGlobalStaticVariables();
-            script.getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearGlobalStaticVariables.info"), 2000));
+            script.getPage().applyToScreenIfCurrent(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearGlobalStaticVariables.info"), 2000));
         });
     @SuppressWarnings("unused")
     public static final ButtonConfig clearAllStaticVariables = addButtonConfig("clearAllStaticVariables", (button, mouseButton)->{
             clearAllStaticVariables();
-            script.getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearAllStaticVariables.info"), 2000));
+            script.getPage().applyToScreenIfCurrent(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.clearAllStaticVariables.info"), 2000));
         });
     @SuppressWarnings("unused")
     public static final ButtonConfig reloadScripts = addButtonConfig("reloadScripts", (button, mouseButton)->{
             ScriptsConfig.instance.setValueFromJsonElement(ScriptsConfig.instance.getAsJsonElement());
-            script.getPage().applyToPageInstanceIfNotNull(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.reloadScripts.info"), 2000));
+            script.getPage().applyToScreenIfCurrent(page->page.cursorInfo(Component.translatable("lpctools.configs.scripts.reloadScripts.info"), 2000));
         });
     static {addConfig(ScriptsConfig.instance);}
     //static {addConfig(StaticVariables.instance);}

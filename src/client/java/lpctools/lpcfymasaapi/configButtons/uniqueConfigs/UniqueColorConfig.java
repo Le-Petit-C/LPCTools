@@ -28,7 +28,8 @@ public class UniqueColorConfig extends LPCUniqueConfigBase implements IConfigCol
         this(parent, nameKey, defaultColor, null);
     }
     
-    @Override public Color4f getColor() {return color;}
+    @Override public Color4f getColor() { return color; }
+
     public void setColor(Color4f color) {
         if(!color.equals(this.color)){
             this.color = color;
