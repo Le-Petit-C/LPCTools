@@ -10,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -218,17 +219,26 @@ public class BlockStateSelectionScreen extends GuiBase {
 		int buttonY = topY - modeButtonHeight - 4;
 		var blockButton = addButton(new ButtonGeneric(buttonX, buttonY, modeButtonWidth, modeButtonHeight, Component.translatable("lpcfymasaapi.screen.blockStateSelection.blocks").getString()),
 			(_, _) -> setMode(Mode.BLOCKS));
-		if(!tags.isEmpty()) {
-			var tagButton = addButton(new ButtonGeneric(buttonX += modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, Component.translatable("lpcfymasaapi.screen.blockStateSelection.tags").getString()),
-				(_, _) -> setMode(Mode.TAGS));
-			if(mode == Mode.TAGS) tagButton.setEnabled(false);
-		}
+		var tagButton = addButton(new ButtonGeneric(buttonX += modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, Component.translatable("lpcfymasaapi.screen.blockStateSelection.tags").getString()),
+			(_, _) -> setMode(Mode.TAGS));
 		if(mode == Mode.BLOCKS || mode == Mode.STATES) blockButton.setEnabled(false);
 		if(mode == Mode.STATES) {
 			addButton(new ButtonGeneric(buttonX += modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, Component.translatable("lpcfymasaapi.screen.blockStateSelection.back").getString()),
 				(_, _) -> setMode(Mode.BLOCKS));
 			addButton(new ButtonGeneric(buttonX + modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, Component.translatable("lpcfymasaapi.screen.blockStateSelection.confirm").getString()),
 				(_, _) -> choose(BlockStateSelection.ofPropertiedBlock(stateOwner, selectedProperties).trimmed()));
+		}
+		if(mode == Mode.TAGS) {
+			tagButton.setEnabled(false);
+			String barStr = searchBar.getValue();
+			String tagStr = barStr.startsWith("#") ? barStr.substring(1) : barStr;
+			if(!tagStr.isEmpty()) {
+				Identifier id = Identifier.tryParse(tagStr.trim());
+				if(id != null) {
+					addButton(new ButtonGeneric(buttonX + modeButtonWidth + 2, buttonY, modeButtonWidth, modeButtonHeight, Component.translatable("lpcfymasaapi.screen.blockStateSelection.confirm").getString()),
+						(_, _) -> choose(BlockStateSelection.ofTag(TagKey.create(Registries.BLOCK, id))));
+				}
+			}
 		}
 
 		// 条目网格
