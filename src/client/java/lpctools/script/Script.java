@@ -83,8 +83,7 @@ public class Script extends AbstractScriptWithSubScript implements IScriptWithSu
 		if(id.equals(this.id)) return;
 		Component warnText = checkId(id);
 		if(warnText != null){
-			var pageInstance = config.getPage().getPageInstance();
-			if(pageInstance != null) pageInstance.cursorInfo(warnText, 3000);
+			config.getPage().applyToScreenIfCurrent(screen -> screen.cursorInfo(warnText, 3000));
 			if(editScreen != null) editScreen.cursorInfo(warnText, 3000);
 			config.scriptId.setValueFromString(this.id);
 			return;
