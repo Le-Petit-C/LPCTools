@@ -79,7 +79,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
         res.setTitle(String.format(getTitleTranslation(), modReference.getModVersion()));
         return res;
     }
-    public void applyToScreenIfCurrent(Consumer<PageScreen> consumer){
+    public void applyToScreenIfCurrent(Consumer<PageScreen> consumer) {
         if(Minecraft.getInstance().gui instanceof Gui gui
             && gui.screen() instanceof PageScreen screen
             && screen.getPage() == this)
@@ -136,12 +136,13 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
     }
 
     private static ArrayList<LPCConfigPage> uninitializedConfigPages = new ArrayList<>();
-    private InputHandler inputHandler;
     private final Reference modReference;
     private final String configFileName;
     private final @NotNull ArrayList<LPCConfigList> lists = new ArrayList<>();
     private final @NotNull ArrayList<Integer> widgetPosition = new ArrayList<>();
+    private InputHandler inputHandler;
     private int selectedIndex = 0;
+    private boolean configsModified = false;
     private void afterInit(){
         ConfigManager.getInstance().registerConfigHandler(modReference.modId, this);
         Registry.CONFIG_SCREEN.registerConfigScreenFactory(new ModInfo(modReference.modId, modReference.modName, this));
@@ -160,6 +161,10 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
     int indent;
     @Override public void setAlignedIndent(int indent) {this.indent = indent;}
     @Override public int getAlignedIndent() {return indent;}
+    public void markConfigsModified() {
+        configsModified = true;
+        // applyToScreenIfCurrent(PageScreen::tryMarkConfigsModified);
+    }
     
     public class PageScreen extends GuiConfigsBase{
         private final Object2LongOpenHashMap<WidgetBase> infoWidgets = new Object2LongOpenHashMap<>();
@@ -183,6 +188,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
             return lists.get(selectedIndex).buildConfigWrappers(this::getStringWidth, new ArrayList<>());
         }
         @Override public void removed(){
+            tryMarkConfigsModified();
             super.removed();
             //malilib中并不总会更新热键，比如如果退出配置界面时有配置被ThirdListConfig收起了就不会更新，这样子能强制它更新一下
             InputEventHandler.getKeybindManager().updateUsedKeys();
@@ -213,9 +219,12 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
             if(widget != null) widget.getScrollbar().setValue(widgetPosition.get(index));
         }
         
-        public void markConfigsModified(){
-            if(getListWidget() instanceof WidgetListConfigOptions widget)
-                widget.markConfigsModified();
+        public void tryMarkConfigsModified() {
+            if(LPCConfigPage.this.configsModified) {
+                LPCConfigPage.this.configsModified = false;
+                if(getListWidget() instanceof WidgetListConfigOptions widget)
+                    widget.markConfigsModified();
+            }
         }
 
         LPCConfigPage getPage() { return LPCConfigPage.this; }

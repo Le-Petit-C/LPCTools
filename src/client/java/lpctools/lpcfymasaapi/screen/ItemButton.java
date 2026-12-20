@@ -11,7 +11,7 @@ import net.minecraft.world.item.ItemStack;
 
 public class ItemButton extends ButtonBase {
 	public Item item;
-	private final CachedSupplier<ItemStack> cachedItemStack = new CachedSupplier<>(()->DataUtils.defaultInstanceOrEmpty(item));
+	private final CachedSupplier<ItemStack> cachedItemStack = new CachedSupplier<>(()->DataUtils.renderStack(item));
 	public ItemButton(Item item, int x, int y, List<String> hoverStrings) {
 		super(x - 8, y - 8, 16, 16);
 		this.item = item;
