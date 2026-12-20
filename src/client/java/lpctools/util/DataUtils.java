@@ -48,7 +48,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Array;
 import java.util.*;
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -78,7 +77,7 @@ public class DataUtils {
     // NullPointerException: Components not bound yet。
     // 这里绕过这种创建 ItemStack 的方式直接创建一个可用于渲染的 ItemStack
     public static ItemStack renderStack(Item item) {
-        return ItemStackAccessor.lpctools$createItemStack(item.builtInRegistryHolder(), 1,
+        return ItemStackAccessor.lpctools$createItemStack(item, 1,
             new PatchedDataComponentMap(
                 DataComponentMap.builder()
                     .set(DataComponents.ITEM_MODEL, BuiltInRegistries.ITEM.getKey(item))
