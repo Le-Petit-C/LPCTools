@@ -29,7 +29,7 @@ public class ClientPlayerInteractionManagerMixin {
         if(minecraft.level == null) return false;
         if(!BRConfig.getBooleanValue()) return false;
         BlockState state = minecraft.level.getBlockState(pos);
-        if(!blockTestMethod.getCurrentUserdata().right.applyAsBoolean(state.getBlock())) return true;
+        if(!blockTestMethod.getCurrentUserdata().right.applyAsBoolean(state)) return true;
         if(!shapeList.testPos(pos)) return true;
         return false;
     }
