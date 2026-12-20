@@ -41,7 +41,6 @@
   ],
   "mixins": [
     "accessors.AbstractBlockAccessor",
-    "accessors.BlockItemAccessor",
     "accessors.ConfigStringListAccessor",
     "accessors.EntityAccessor",
     "accessors.ItemStackAccessor",
