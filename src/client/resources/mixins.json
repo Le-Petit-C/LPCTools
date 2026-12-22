@@ -21,7 +21,7 @@
     "accessors.SpriteContentsAccessor",
     "accessors.TextFieldWidgetAccessor",
     "events.GuiMixin",
-    "events.MinecraftClientMixin",
+    "events.MinecraftMixin",
     "events.MixinWorldRenderer",
     "events.MouseHandlerMixin",
     "generic.MouseHorizontalMixin",

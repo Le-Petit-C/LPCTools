@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
@@ -101,8 +102,13 @@ public class RenderInstance implements QuietAutoCloseable {
 
 	/** 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用 */
 	public void flushEncoderTasks(CommandEncoder encoder) {
-		for(Consumer<CommandEncoder> task = pendingEncoderTasks.poll(); task != null; task = pendingEncoderTasks.poll())
-			task.accept(encoder);
+		try (var timer = UpdateTimer.pushTimer()) {
+			while (!timer.isTired()) {
+				Consumer<CommandEncoder> task = pendingEncoderTasks.poll();
+				if(task == null) break;
+				task.accept(encoder);
+			}
+		}
 	}
 
 	/** 在给定 pass 里按顺序画所有根节点 */

@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.ints.*;
 import it.unimi.dsi.fastutil.longs.*;
 import lpctools.compact.derived.ShapeList;
 import lpctools.generic.ChunkedTaskInstance;
-import lpctools.generic.UpdateCounter;
+import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.Quad;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
@@ -74,12 +74,11 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     public void clearData() {
         taskInstance.clearTasks();
         for(var quadSet : posQuads.values()) {
-            UpdateCounter.scheduleCostiveClearTask(
+            UpdateTimer.scheduleCostiveCloseable(
                 () -> {
                     for(var quads : quadSet.values())
                         for(var ref : quads)
                             if(ref != null) ref.close();
-                    return quadSet.size() * 6;
                 }
             );
         }
@@ -160,7 +159,6 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     
     // 更新某pos的渲染面状态
     private void updatePosRender(long packedBlockPos){
-        UpdateCounter.updated();
         int x = BlockPos.getX(packedBlockPos);
         int y = BlockPos.getY(packedBlockPos);
         int z = BlockPos.getZ(packedBlockPos);
@@ -226,35 +224,33 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     }
     
     void clearQuads(Iterable<ShapeReference[]> quadSet) {
-        for(var quads : quadSet){
-            for(var quad : quads) {
-                if (quad != null) {
-                    quad.close();
-                    UpdateCounter.updated();
-                }
-            }
+        try (var _ = UpdateTimer.pushTimer()){
+            for(var quads : quadSet) for(var quad : quads)
+                if (quad != null) quad.close();
         }
     }
     
     void updatePosesNeedToUpdate(double chunkedCamX, double chunkedCamZ) {
-        if(UpdateCounter.isTired()) return;
-        if(!posesNeedToUpdateRender.isEmpty()) {
-            LongHeapPriorityQueue chunksNeedToUpdate = new LongHeapPriorityQueue(posesNeedToUpdateRender.keySet(),
-                LongComparator.comparingDouble(packedChunkPos->{
-                int x = Packed.unpackChunkPosX(packedChunkPos);
-                int z = Packed.unpackChunkPosZ(packedChunkPos);
-                return Mth.square(x - chunkedCamX) + Mth.square(z - chunkedCamZ);
-            }));
-            while(!chunksNeedToUpdate.isEmpty()){
-                long packedChunkPos = chunksNeedToUpdate.firstLong();
-                var chunkUpdates = posesNeedToUpdateRender.get(packedChunkPos);
-                var it = chunkUpdates.iterator();
-                while(it.hasNext()){
-                    updatePosRender(Packed.packBlockPosFromChunkLocal(packedChunkPos, it.nextInt()));
-                    it.remove();
-                    if(!UpdateCounter.updated()) return;
+        try(var timer = UpdateTimer.pushTimer()) {
+            if(timer.isTired()) return;
+            if(!posesNeedToUpdateRender.isEmpty()) {
+                LongHeapPriorityQueue chunksNeedToUpdate = new LongHeapPriorityQueue(posesNeedToUpdateRender.keySet(),
+                    LongComparator.comparingDouble(packedChunkPos->{
+                        int x = Packed.unpackChunkPosX(packedChunkPos);
+                        int z = Packed.unpackChunkPosZ(packedChunkPos);
+                        return Mth.square(x - chunkedCamX) + Mth.square(z - chunkedCamZ);
+                    }));
+                while(!chunksNeedToUpdate.isEmpty()){
+                    long packedChunkPos = chunksNeedToUpdate.firstLong();
+                    var chunkUpdates = posesNeedToUpdateRender.get(packedChunkPos);
+                    var it = chunkUpdates.iterator();
+                    while(it.hasNext()){
+                        updatePosRender(Packed.packBlockPosFromChunkLocal(packedChunkPos, it.nextInt()));
+                        it.remove();
+                        if(timer.isTired()) return;
+                    }
+                    posesNeedToUpdateRender.remove(chunksNeedToUpdate.dequeueLong());
                 }
-                posesNeedToUpdateRender.remove(chunksNeedToUpdate.dequeueLong());
             }
         }
     }

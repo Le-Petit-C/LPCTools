@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lpctools.generic.ChunkedTaskInstance;
-import lpctools.generic.UpdateCounter;
+import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.translucentShapes.CubeSurfaceQuad;
@@ -89,7 +89,7 @@ public class BiomeBorderRenderer implements ToolUtils.ToolRunner, QuietAutoClose
 			markedShapes.long2ObjectEntrySet().removeIf(
 				entry -> {
 					boolean shouldRemove = isOutRenderRange(Packed.unpackChunkPosX(entry.getLongKey()), Packed.unpackChunkPosZ(entry.getLongKey()));
-					if(shouldRemove) UpdateCounter.scheduleCostiveClearTask(entry.getValue(), entry.getValue().size());
+					if(shouldRemove) UpdateTimer.scheduleCostiveCloseable(entry.getValue());
 					return shouldRemove;
 				}
 			);
@@ -112,7 +112,6 @@ public class BiomeBorderRenderer implements ToolUtils.ToolRunner, QuietAutoClose
 
 	private record MarkedShapes(TranslucentShapes shapes, int minY, int topY) implements QuietAutoCloseable {
 		@Override public void close() { shapes.close(); }
-		int size() { return shapes.size(); }
 	}
 
 	BiomeBorderRenderer() {
@@ -153,12 +152,14 @@ public class BiomeBorderRenderer implements ToolUtils.ToolRunner, QuietAutoClose
 	}
 
 	private void clear() {
-		for(MarkedShapes shapes : markedShapes.values())
-			UpdateCounter.scheduleCostiveClearTask(shapes, shapes.size());
-		markedShapes.clear();
-		taskInstance.clearTasks();
-		biomeColorMap = null;
-		playerPos = null;
+		try(var _ = UpdateTimer.pushTimer()) {
+			for(MarkedShapes shapes : markedShapes.values())
+				UpdateTimer.scheduleCostiveCloseable(shapes);
+			markedShapes.clear();
+			taskInstance.clearTasks();
+			biomeColorMap = null;
+			playerPos = null;
+		}
 	}
 
 	private static void increaseColor(Vector3f res, int color) {
@@ -266,11 +267,10 @@ public class BiomeBorderRenderer implements ToolUtils.ToolRunner, QuietAutoClose
 
 	private void completeLoadChunk(List<? extends Shape<? extends IPositionVertex>> quads, int chunkX, int chunkZ, int minY, int topY) {
 		if(isOutRenderRange(chunkX, chunkZ)) return;
-		UpdateCounter.updated(quads.size());
 		TranslucentShapes shapeContainer = new TranslucentShapes(false, false);
 		shapeContainer.ensureCapacity(quads.size());
 		for(var quad : quads) shapeContainer.addShape(quad);
 		var old = markedShapes.put(chunkX, chunkZ, new MarkedShapes(shapeContainer, minY, topY));
-		if(old != null) UpdateCounter.scheduleCostiveClearTask(old, old.size());
+		if(old != null) UpdateTimer.scheduleCostiveCloseable(old);
 	}
 }
