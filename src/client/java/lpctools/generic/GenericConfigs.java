@@ -44,6 +44,11 @@ public class GenericConfigs {
     public static final BlockListConfig extraSpawnBlocks = addBlockListConfig("extraSpawnBlocks", defaultExtraSpawnBlocks, runSpawnConditionChanged);
     public static final BlockListConfig extraNoSpawnBlocks = addBlockListConfig("extraNoSpawnBlocks", defaultExtraNoSpawnBlocks, runSpawnConditionChanged);
     public static final Vector3dConfig hitBoxRequirement = addConfigEx(list->new Vector3dConfig(list, "hitBoxRequirement", new Vec3(Zombie.DEFAULT_BB_WIDTH, Zombie.DEFAULT_BB_HEIGHT, Zombie.DEFAULT_BB_WIDTH), GenericConfigs::hitBoxCallback));
+
+    // 这玩意缩进不正常，也许需要一次重构解决
+    public static final ShadowConfigListConfig.ShadowConfigListTemplate spawnConfigsShadowList = new ShadowConfigListConfig.ShadowConfigListTemplate(generic, "spawnConfigsShadowList");
+    static { spawnConfigsShadowList.addConfigs(spawnLightLevelLimit, liquidPlacesAsCanSpawn, extraSpawnBlocks, extraNoSpawnBlocks, hitBoxRequirement); }
+
     public static final BooleanConfig reachDistanceAlwaysUnlimited = addBooleanConfig("reachDistanceAlwaysUnlimited", false);
     public static final BooleanConfig playClickSoundFromModMenu = addBooleanConfig("playClickSoundFromModMenu", false);
     public static final HotkeyConfig horizontalScrollButton = addHotkeyConfig("horizontalScrollKey",

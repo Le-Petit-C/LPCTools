@@ -49,6 +49,8 @@
 	"lpctools.configs.generic.reachDistanceAlwaysUnlimited.comment": "互動距離配置上限總是設為 Double.MAX_VALUE\n§e小心！有的工具會遍歷範圍內所有方塊，如果距離設得太大可能會讓 Minecraft 沒回應",
 	"lpctools.configs.generic.hitBoxRequirement.name": "生怪碰撞箱判定",
 	"lpctools.configs.generic.hitBoxRequirement.comment": "基於此碰撞箱判定生怪，碰撞箱碰到其他方塊碰撞箱時會判定為無法生怪。預設為殭屍（不是小殭屍）的碰撞箱。",
+	"lpctools.configs.generic.spawnConfigsShadowList.name": "生怪設定 Shadow 列表",
+	"lpctools.configs.generic.spawnConfigsShadowList.comment": "這是來自通用設定中生怪設定的 Shadow 列表，這裡的項目與原始設定是同一份設定\n在這裡修改任何一項，通用設定中的原設定以及其他所有參照它的 Shadow 列表都會同步改變",
 	"lpctools.configs.generic.playClickSoundFromModMenu.name": "來自 ModMenu 時播放點擊聲",
 	"lpctools.configs.generic.playClickSoundFromModMenu.comment": "如果您喜歡的話，您可以讓 LPCTools 配置頁面在從 ModMenu 中被開啟時播放點擊聲",
 	"lpctools.configs.generic.horizontalScrollKey.name": "水平捲動鍵",

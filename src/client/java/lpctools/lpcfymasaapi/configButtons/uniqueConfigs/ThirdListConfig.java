@@ -17,10 +17,14 @@ import static lpctools.lpcfymasaapi.LPCConfigUtils.*;
 //第三级列表，配置中切换true或false可以展开或收起内含的配置项
 public class ThirdListConfig extends LPCUniqueConfigBase implements IExpandableThirdList {
     protected boolean expanded;
+    protected final LPCConfigList subConfigs;
     public final String expandedJsonId = "expanded";
     public ThirdListConfig(ILPCConfigReadable parent, String nameKey, ILPCValueChangeCallback callback) {
+        this(parent, new LPCConfigList(parent, nameKey), nameKey, callback);
+    }
+    protected ThirdListConfig(ILPCConfigReadable parent, LPCConfigList subConfigs, String nameKey, ILPCValueChangeCallback callback) {
         super(parent, nameKey, callback);
-        subConfigs = new LPCConfigList(parent, nameKey);
+        this.subConfigs = subConfigs;
     }
     @Override public void onValueChanged() {
         getPage().markNeedUpdate();
@@ -60,5 +64,4 @@ public class ThirdListConfig extends LPCUniqueConfigBase implements IExpandableT
             onValueChanged();
         }
     }
-    private final LPCConfigList subConfigs;
 }
