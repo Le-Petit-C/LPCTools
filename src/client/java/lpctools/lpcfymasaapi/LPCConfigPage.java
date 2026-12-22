@@ -74,11 +74,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
     public void markNeedUpdate(boolean b){needUpdate |= b;}
     //获取当前列
     public LPCConfigList getList(){return lists.get(selectedIndex);}
-    @Override public PageScreen get() {
-        var res = new PageScreen();
-        res.setTitle(String.format(getTitleTranslation(), modReference.getModVersion()));
-        return res;
-    }
+    @Override public PageScreen get() { return new PageScreen(); }
     public void applyToScreenIfCurrent(Consumer<PageScreen> consumer) {
         if(Minecraft.getInstance().gui instanceof Gui gui
             && gui.screen() instanceof PageScreen screen
@@ -203,7 +199,7 @@ public class LPCConfigPage implements IConfigHandler, Supplier<GuiBase>, ILPCCon
 
         @Override protected boolean useKeybindSearch() {return lists.get(selectedIndex).hasHotkeyConfig();}
 
-        PageScreen() { super(10, 50, modReference.modId, null, ""); }
+        PageScreen() { super(10, 50, modReference.modId, null, String.format(getTitleTranslation(), modReference.getModVersion())); }
         
         @Override public boolean isPauseScreen() {return shouldPause;}
         

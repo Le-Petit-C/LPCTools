@@ -61,7 +61,10 @@ public interface ILPCUniqueConfigBase extends ILPCUniqueConfig, SimpleDirtyImpl{
                 String key = supplier == null ? null : supplier.get();
                 if(key != null) button.setDisplayString(Component.translatable(key).getString());
                 if(handler != null) return handler.handleAction(button, mouseButton);
-                return false;
+                // 没有显式处理器时，按钮自身的 onMouseClickedImpl 已经完成操作（如 ConfigButtonBoolean 切换布尔值）。
+                // 这里必须返回 true 表示点击已消费，否则 malilib 的 WidgetContainer/WidgetListBase 会认为未处理，
+                // 并在回退到 GuiBase.onMouseClicked 时再次派发同一次点击，导致布尔值被切换两次。
+                return true;
             };
             String key = supplier == null ? null : supplier.get();
             String str = key == null ? "" : Component.translatable(key).getString();
