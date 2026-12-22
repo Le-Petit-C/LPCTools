@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 
 import static lpctools.tools.ToolUtils.clearMapDataOutOfRange;
 
+// TODO 拓展三维 ChunkedTaskInstance (SubChunkedTaskInstance?)
 public class ChunkedTaskInstance implements AutoCloseable {
 	private final Long2ObjectOpenHashMap<RunningTask> runningTasks = new Long2ObjectOpenHashMap<>();
 	// 套两层，第一层用于启动运行前的准备，第二层才是CompletableFuture真正并行运行的任务。Consumer通过设置参数对象成员模拟返回。callbackStatus传入时初始为CONTINUE

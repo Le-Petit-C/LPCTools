@@ -40,6 +40,7 @@
   ],
   "mixins": [
     "accessors.AbstractBlockAccessor",
+    "accessors.BiomeAccessor",
     "accessors.CommandBoxAccessor",
     "accessors.ConfigStringListAccessor",
     "accessors.EntityAccessor",
