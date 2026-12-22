@@ -135,6 +135,23 @@ public class MathUtils {
 		return cycledClosestDistanceSquared(start.x, start.y, start.z, pos.getX(), pos.getY(), pos.getZ(), 1, 1, 1);
 	}
 
+	public static double cycledClosestDistanceSquared(double startX, double startY, int x, int y, int dx, int dy) {
+		return cycledClosestDistanceSquared(startX, x, dx)
+			+ cycledClosestDistanceSquared(startY, y, dy);
+	}
+
+	public static double cycledClosestDistanceSquared(double startX, double startY, int x, int y) {
+		return cycledClosestDistanceSquared(startX, x) + cycledClosestDistanceSquared(startY, y);
+	}
+
+	public static double cycledClosestDistanceSquared(Vector2d start, Vector2i pos, Vector2i expand) {
+		return cycledClosestDistanceSquared(start.x, start.y, pos.x, pos.y, expand.x, expand.y);
+	}
+
+	public static double cycledClosestDistanceToFullSquareSquared(Vector2d start, Vector2i pos) {
+		return cycledClosestDistanceSquared(start.x, start.y, pos.x, pos.y, 1, 1);
+	}
+
 	@Contract(pure = true)
 	public static Vector3i getSubChunkPos(BlockPos pos){
 		return new Vector3i(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
