@@ -32,17 +32,9 @@ base {
 }
 
 repositories {
-	maven {
-		name = "Lenni0451"
-		url = "https://maven.lenni0451.net/releases"
-
-		content {
-			includeGroup "net.lenni0451"
-		}
-	}
 	// mavenCentral()
-	maven {url = 'https://maven.fallenbreath.me/releases'
-		content {includeGroupAndSubgroups("me.fallenbreath")}
+	maven { url = 'https://maven.fallenbreath.me/releases'
+		content { includeGroupAndSubgroups("me.fallenbreath") }
 	}
 	maven { url = 'https://jitpack.io' }
 	maven { url = 'https://maven.terraformersmc.com/releases/' }
@@ -89,12 +81,13 @@ dependencies {
 	// Relied mods & their required lib(s)
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "maven.modrinth:malilib:${project.malilib_version}"
-	implementation "me.fallenbreath:conditional-mixin-fabric:${project.conditionalmixin_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// 仅编译期：运行时由 malilib 内嵌套的 conditional-mixin 提供（版本见 gradle.properties，需与 malilib 保持一致）
+	compileOnly "me.fallenbreath:conditional-mixin-fabric:${project.conditionalmixin_version}"
 
 	// Suggested mods
 	compileOnly "maven.modrinth:minihud:${project.minihud_version}"
-	// runtimeOnly "maven.modrinth:minihud:${project.minihud_version}"
+	runtimeOnly "maven.modrinth:minihud:${project.minihud_version}"
 	compileOnly "maven.modrinth:litematica:${project.litematica_version}"
 	// runtimeOnly "maven.modrinth:litematica:${project.litematica_version}"
 	compileOnly "maven.modrinth:tweakeroo:${project.tweakeroo_version}"
@@ -115,8 +108,6 @@ dependencies {
 	runtimeOnly "maven.modrinth:iris:${project.iris_version}"
 	// compileOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
 	runtimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
-	compileOnly "net.lenni0451:Reflect:${project.reflect_version}"
-	runtimeOnly "net.lenni0451:Reflect:${project.reflect_version}"
 	// compileOnly "maven.modrinth:viafabricplus:${project.viafabricplus_version}"
 	// runtimeOnly "maven.modrinth:viafabricplus:${project.viafabricplus_version}"
 	// compileOnly "maven.modrinth:xaeros-world-map:${project.xaero_world_map_version}"
