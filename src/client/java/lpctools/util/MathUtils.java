@@ -228,4 +228,9 @@ public class MathUtils {
 		res.set(ySin * xCos, -xSin, yCos * xCos);
 		return res;
 	}
+
+	public static double atanh(double x) {
+		if (Math.abs(x) > 1) throw new IllegalArgumentException("atanh: input value out of bound [-1, 1]");
+		return 0.5 * Math.log((1 + x) / (1 - x));
+	}
 }

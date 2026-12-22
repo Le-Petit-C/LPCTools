@@ -11,6 +11,7 @@ import lpctools.mixin.client.accessors.SpriteContentsAccessor;
 import lpctools.tools.ToolUtils;
 import lpctools.tools.ToolWithRunnerConfig;
 import lpctools.util.DataUtils;
+import lpctools.util.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -62,11 +63,6 @@ public class SlightXRay{
     private static boolean needRefreshXRayBlocks = true;
     
     public static void markNeedRefreshXRayBlocks(){ needRefreshXRayBlocks = true; }
-    
-    public static double atanh(double x) {
-        if (Math.abs(x) > 1) throw new IllegalArgumentException("atanh: input value out of bound [-1, 1]");
-        return 0.5 * Math.log((1 + x) / (1 - x));
-    }
 
     private static int getColorByTextureColor(BlockState state) {
         int alphaMask = defaultAlpha.getAsInt() << 24;
@@ -90,8 +86,8 @@ public class SlightXRay{
             int gi = Math.round(g / t);
             int bi = Math.round(b / t);
             float[] hsb = Color.RGBtoHSB(ri, gi, bi, new float[3]);
-            hsb[1] = (float) Math.tanh(atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
-            hsb[2] = (float) Math.tanh(atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[1] = (float) Math.tanh(MathUtils.atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[2] = (float) Math.tanh(MathUtils.atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
             return (Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0x00ffffff) | alphaMask;
         }
         catch (Exception e){return alphaMask;}
@@ -121,8 +117,8 @@ public class SlightXRay{
             int gi = Math.round(colorVal[1] / colorVal[3]);
             int bi = Math.round(colorVal[2] / colorVal[3]);
             float[] hsb = Color.RGBtoHSB(ri, gi, bi, new float[3]);
-            hsb[1] = (float) Math.tanh(atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
-            hsb[2] = (float) Math.tanh(atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[1] = (float) Math.tanh(MathUtils.atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[2] = (float) Math.tanh(MathUtils.atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
             return (Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0x00ffffff) | alphaMask;
         }
         catch (Exception e){return alphaMask;}
