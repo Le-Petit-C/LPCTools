@@ -1,5 +1,6 @@
 package lpctools.lpcfymasaapi.render.translucentShapes;
 
+import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 import lpctools.util.javaex.QuietAutoCloseable;
 
@@ -17,7 +18,8 @@ public class TranslucentShapes implements QuietAutoCloseable {
 	public void addQuad(double baseX, double baseY, double baseZ, double uX, double uY, double uZ, double vX, double vY, double vZ, int color) {
 		addQuad(new Quad(baseX, baseY, baseZ, uX, uY, uZ, vX, vY, vZ, color), false);
 	}
-	public void clear(){
+	public void addShape(Shape<? extends IPositionVertex> shape) { referredShapes.add(renderInstance.addShape(shape)); }
+	public void clear() {
 		referredShapes.forEach(ShapeReference::close);
 		referredShapes.clear();
 	}

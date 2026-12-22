@@ -28,7 +28,7 @@ public class Sphere extends PositionedShape<PositionColorLineWidthVertex> {
 	
 	public static ShapeRegister<Sphere> register() {
 		return new ShapeRegister<>(RenderInstance.getRenderInstance(new RenderOption(
-			LPCRenderPipelines.spherePipeline, RenderTiming.BEFORE_TRANSLUCENT, false, ImmutableSet.of()
+			LPCRenderPipelines.spherePipeline, RenderTiming.AFTER_TRANSLUCENT, false, ImmutableSet.of()
 		)));
 	}
 }

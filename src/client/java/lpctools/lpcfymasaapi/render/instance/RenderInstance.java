@@ -55,7 +55,7 @@ public class RenderInstance implements QuietAutoCloseable {
 	public static RenderInstance defaultRenderInstance(boolean isLine, boolean depthless) {
 		return getRenderInstance(new RenderOption(
 			LPCRenderPipelines.positionColorPipeline(isLine, depthless),
-			depthless ? RenderTiming.END_MAIN : RenderTiming.BEFORE_TRANSLUCENT,
+			depthless ? RenderTiming.END_MAIN : RenderTiming.AFTER_TRANSLUCENT,
 			true, ImmutableSet.of()));
 	}
 

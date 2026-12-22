@@ -23,6 +23,7 @@ public enum RenderTiming implements IUnregistrableRegistryBase<Iterable<RenderIn
 	START_MAIN(Registries.START_MAIN, timing->(LevelRenderPassRenderContext context)->timing.forEachRender(context.renderPass())),
 	AFTER_ENTITIES(Registries.AFTER_TRANSLUCENT_FEATURES, timing->(LevelTranslucentRenderContext context)->timing.forEachRender(context.renderPass())),
 	BEFORE_TRANSLUCENT(Registries.BEFORE_TRANSLUCENT_TERRAIN, timing->(LevelTranslucentRenderContext context)->timing.forEachRender(context.renderPass())),
+	AFTER_TRANSLUCENT(Registries.AFTER_TRANSLUCENT_TERRAIN, timing->(LevelTranslucentRenderContext context)->timing.forEachRender(context.renderPass())),
 	// 这个事件只有 submit 上下文、没有 pass，只能让它自己开；如果那时已有 pass 开着就会跳过一帧
 	BEFORE_BLOCK_OUTLINE(Registries.BEFORE_BLOCK_OUTLINE, timing->(_, _)->{timing.forEachRender(null); return true;}),
 	END_MAIN(Registries.END_MAIN, timing->(LevelRenderPassRenderContext context)->timing.forEachRender(context.renderPass()));
