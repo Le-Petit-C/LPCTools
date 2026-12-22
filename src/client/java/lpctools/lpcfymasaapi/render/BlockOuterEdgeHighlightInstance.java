@@ -32,7 +32,7 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     private final Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<MutableInt>> markedPoses = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<IntOpenHashSet> renderingPoses = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<IntOpenHashSet> posesNeedToUpdateRender = new Long2ObjectOpenHashMap<>();
-    private Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<ShapeReference[]>> posQuads = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<ShapeReference[]>> posQuads = new Long2ObjectOpenHashMap<>();
     
     private ShapeRegister<Quad> shapeRegister = Quad.register(true);
     
@@ -73,8 +73,17 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
 
     public void clearData() {
         taskInstance.clearTasks();
-        new ShapeClearTask(posQuads);
-        posQuads = new Long2ObjectOpenHashMap<>();
+        for(var quadSet : posQuads.values()) {
+            UpdateCounter.scheduleCostiveClearTask(
+                () -> {
+                    for(var quads : quadSet.values())
+                        for(var ref : quads)
+                            if(ref != null) ref.close();
+                    return quadSet.size() * 6;
+                }
+            );
+        }
+        posQuads.clear();
         posesNeedToUpdateRender.clear();
         renderingPoses.clear();
         markedPoses.clear();
@@ -260,23 +269,6 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     void registerAll(boolean b){
         Registries.AFTER_CLIENT_LEVEL_CHANGE.register(this, b);
         Registries.BETWEEN_RENDER_FRAMES.register(this, b);
-    }
-
-    private record ShapeClearTask(Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<ShapeReference[]>> posQuads) implements Registries.BetweenRenderFrames {
-        ShapeClearTask { Registries.BETWEEN_RENDER_FRAMES.register(this); }
-
-        @Override public void betweenFrames() {
-            while (!UpdateCounter.isTired() && !posQuads.isEmpty()) {
-                var it = posQuads.long2ObjectEntrySet().iterator();
-                var quadSet = it.next().getValue();
-                it.remove();
-                for(var quads : quadSet.values())
-                    for(var ref : quads)
-                        if(ref != null) ref.close();
-                UpdateCounter.updated(quadSet.size() * 6);
-            }
-            if(posQuads.isEmpty()) Registries.BETWEEN_RENDER_FRAMES.unregister(this);
-        }
     }
     
     private ChunkedTaskInstance.CallbackStatus resetChunk(long packedChunkPos, TaskResult res) {
