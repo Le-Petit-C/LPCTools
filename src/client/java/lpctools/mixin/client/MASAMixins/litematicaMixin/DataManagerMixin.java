@@ -6,15 +6,16 @@ import fi.dy.masa.malilib.interfaces.IRangeChangeListener;
 import fi.dy.masa.malilib.util.position.LayerRange;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.mixin.client.accessors.LayerRangeAccessor;
+import me.fallenbreath.conditionalmixin.api.annotation.Condition;
+import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Pseudo @Mixin(value = DataManager.class, remap = false)
+@Restriction(require = @Condition("litematica")) @Mixin(value = DataManager.class, remap = false)
 public class DataManagerMixin{
     @Shadow private LayerRange renderRange;
     @Inject(method = "fromJson", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER,

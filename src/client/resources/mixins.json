@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "lpctools.mixin.client",
+  "plugin": "lpctools.mixin.client.LPConditionalMixinConfigPlugin",
   "compatibilityLevel": "JAVA_21",
   "injectors": {
     "defaultRequire": 1
