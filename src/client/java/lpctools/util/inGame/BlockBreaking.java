@@ -50,6 +50,13 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 		private final HashMap<BlockPos, BlockBreaking> breakingCache = new HashMap<>();
 		private final HashSet<BlockPos> posCache = new HashSet<>();
 		public interface BreakingScheduler extends QuietAutoCloseable { void scheduleBreak(BlockPos pos); }
+
+		public void clear() {
+			ArrayList<BlockBreaking> stored = new ArrayList<>(breakingCache.values());
+			stored.forEach(BlockBreaking::cancel);
+			breakingCache.clear();
+		}
+
 		public BreakingScheduler startUpdateBreakings() {
 			posCache.addAll(breakingCache.keySet());
 			return new BreakingScheduler() {
@@ -63,11 +70,7 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 				}
 			};
 		}
-		@Override public void close() {
-			ArrayList<BlockBreaking> stored = new ArrayList<>(breakingCache.values());
-			stored.forEach(BlockBreaking::cancel);
-			breakingCache.clear();
-		}
+		@Override public void close() { clear(); }
 	}
 
 	private BlockBreaking(BlockPos pos) {
@@ -119,7 +122,7 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 				if (data.bypassCalculator().getTargetDirection(pos, data.vec3fCache()))
 					data.rotSet().setIfCloser(data.vec3fCache());
 				Direction direction = data.bypassCalculator().getHitDirection(pos);
-				if(direction == null) {
+				if(direction == null || !map.containsKey(pos)) {
 					data.manager().stopDestroyBlock();
 					breakState(pos, BreakState.WAITING);
 				}

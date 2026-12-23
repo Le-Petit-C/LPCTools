@@ -40,12 +40,15 @@ public class AlgorithmUtils {
         (center, pos) -> MathUtils.cycledClosestDistanceSquared(center.x, center.y, center.z, pos.getX(), pos.getY(), pos.getZ(), 1, 1, 1);
     //遍历长方体形状内的方块坐标
     @Contract(pure = true)
-    public static Iterable<BlockPos> iterateInBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ){
-        return new InBoxIterable(minX, minY, minZ, maxX, maxY, maxZ);
+    public static Iterable<BlockPos> iterateInBox(int x1, int y1, int z1, int x2, int y2, int z2){
+        return new InBoxIterable(
+            Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2),
+            Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2)
+        );
     }
     @Contract(pure = true)
-    public static Iterable<BlockPos> iterateInBox(BlockPos minPos, BlockPos maxPos){
-        return new InBoxIterable(minPos.getX(), minPos.getY(), minPos.getZ(), maxPos.getX(), maxPos.getY(), maxPos.getZ());
+    public static Iterable<BlockPos> iterateInBox(BlockPos pos1, BlockPos pos2){
+        return iterateInBox(pos1.getX(), pos1.getY(), pos1.getZ(), pos2.getX(), pos2.getY(), pos2.getZ());
     }
     @Contract(pure = true)
     public static Iterable<Vector2i> iterateInSquare(int minX, int minY, int maxX, int maxY){

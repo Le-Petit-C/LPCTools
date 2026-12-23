@@ -13,7 +13,7 @@ import java.util.*;
 abstract class BlockOperationRunner<T extends BlockOperationRunner.BlockOperation<T, ?>,
 	U, V extends Enum<V> & InGameOperationRunner.CalculatorGenerator<U>>
 	extends InGameOperationRunner<T, U, V> {
-	private final SimpleSpaceOctreeMap<Collection<T>> map = new SimpleSpaceOctreeMap<>();
+	protected final SimpleSpaceOctreeMap<Collection<T>> map = new SimpleSpaceOctreeMap<>();
 
 	Collection<T> getOperations(BlockPos pos) { return map.get(pos); }
 

@@ -44,6 +44,7 @@ public class LiquidCleanerRunner implements ClientTickEvents.EndTick, ToolUtils.
                         scheduler.scheduleBreak(pos);
             }
         }
+        else breakingCollection.clear();
 
         try (var scheduler = getPlacingCollection().startUpdatePlacings()) {
             for(BlockPos pos : iterateRegion) {

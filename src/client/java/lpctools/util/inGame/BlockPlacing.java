@@ -3,6 +3,7 @@ package lpctools.util.inGame;
 import lpctools.generic.Bypassing;
 import lpctools.generic.OperationSpeedLimit;
 import lpctools.lpcfymasaapi.Registries;
+import lpctools.util.BlockUtils;
 import lpctools.util.DataUtils;
 import lpctools.util.DirectionVectorPredicator;
 import lpctools.util.javaex.QuietAutoCloseable;
@@ -147,7 +148,7 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 			processSucceeded();
 			return;
 		}
-		if(!manager.getBlockState(pos).canBeReplaced()) return;
+		if(!BlockUtils.isReplaceable(manager.getBlockState(pos))) return;
 		BlockPlaceBypassMethod method = Bypassing.bypassing.getBooleanValue() ? Bypassing.blockPlaceBypass.get() : BlockPlaceBypassMethod.NONE;
 		if(!method.isValidPos(manager, pos)) return;
 		for(var direction : Direction.values()) {
@@ -189,6 +190,7 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 		public void clear() {
 			ArrayList<BlockPlacing> stored = new ArrayList<>(breakingCache.values());
 			stored.forEach(BlockPlacing::cancel);
+			breakingCache.clear();
 		}
 
 		public interface PlacingScheduler extends QuietAutoCloseable { void schedulePlace(BlockPos pos); }
@@ -205,10 +207,7 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 				}
 			};
 		}
-		@Override public void close() {
-			clear();
-			breakingCache.clear();
-		}
+		@Override public void close() { clear(); }
 	}
 
 	// blockPlace的targetDirection为放在哪个方向的方块上，玩家朝向需求由BlockPlacing处理

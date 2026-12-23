@@ -3,6 +3,7 @@ package lpctools.tools.fillingAssistant;
 import lpctools.compact.derived.ShapeList;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.tools.ToolUtils;
+import lpctools.util.AlgorithmUtils;
 import lpctools.util.DataUtils;
 import lpctools.util.GuiUtils;
 import lpctools.util.HandRestock;
@@ -75,6 +76,7 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
     private int testSize = -1;
     private boolean @NotNull [] @NotNull [] @NotNull [] map = new boolean[0][][];
     private boolean @NotNull [] @NotNull [] @NotNull [] testBuffer = new boolean[0][][];
+    private boolean @NotNull [] @NotNull [] @NotNull [] rejectBuffer = new boolean[0][][];
     private BlockPlacing.BlockPlacingCollection placingCollection;
 
     void resetPlacingCollection() {
@@ -103,6 +105,7 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
         testSize = distance * 2 + 1;
         map = new boolean[testSize][testSize][testSize];
         testBuffer = new boolean[testSize][testSize][testSize];
+        rejectBuffer = new boolean[testSize][testSize][testSize];
     }
 
     private void recalculateScheduledPlacements(InGameManager manager) {
@@ -122,14 +125,22 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
         int ceiling = bottom + dimensionType.height();
 
         try (var scheduler = getPlacingCollection().startUpdatePlacings()) {
+            resetBuffer(rejectBuffer);
+            BlockPos cornerPos = eyeBlockPos.offset(-testDistance, -testDistance, -testDistance);
             for(BlockPos pos : reachDistanceConfig.iterateFromFurthest(eyePos)) {
+                int x = pos.getX() - cornerPos.getX();
+                int y = pos.getY() - cornerPos.getY();
+                int z = pos.getZ() - cornerPos.getZ();
+                if(rejectBuffer[x][y][z]) continue;
                 if(pos.getY() < bottom) continue;
                 if(pos.getY() >= ceiling) continue;
                 if(!shapeList.testPos(pos)) continue;
                 if(tryPut(manager, pos, scheduler)) {
-                    if(isUnpassable(pos)){
-                        setMapVec3i(pos.subtract(currentPosition), true);
-                        continue;
+                    for(BlockPos pos1 : AlgorithmUtils.iterateInBox(pos, eyeBlockPos)) {
+                        int x1 = pos1.getX() - cornerPos.getX();
+                        int y1 = pos1.getY() - cornerPos.getY();
+                        int z1 = pos1.getZ() - cornerPos.getZ();
+                        rejectBuffer[x1][y1][z1] = true;
                     }
                 }
                 if(!FAConfig.getBooleanValue()) break;
@@ -137,13 +148,14 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
         }
     }
 
-    private void resetTestBuffer(){
-        for (boolean[][] bufferX : testBuffer) {
+    private void resetBuffer(boolean @NonNull[]@NonNull[]@NonNull[] buffer){
+        for (boolean[][] bufferX : buffer) {
             for (boolean[] bufferXY : bufferX) {
                 Arrays.fill(bufferXY, false);
             }
         }
     }
+
     private boolean getMapVec3i(@NotNull Vec3i pos){
         if(pos.getX() < 0 || pos.getX() >= testSize) return true;
         if(pos.getY() < 0 || pos.getY() >= testSize) return true;
@@ -189,7 +201,7 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
     }
     private boolean cantReach(Vec3i from, Vec3i to){
         //寻路，测试在已加载的map中从from点能否走到to点
-        resetTestBuffer();
+        resetBuffer(testBuffer);
         Queue<Vec3i> searchQueue = new LinkedList<>();
         searchQueue.offer(from);
         while(!searchQueue.isEmpty()){
