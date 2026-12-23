@@ -10,12 +10,12 @@ import org.jetbrains.annotations.Contract;
 
 import java.util.*;
 
-abstract class BlockOperationRunner<T extends BlockOperationRunner.BlockOperation<T, ?>,
+public abstract class BlockOperationRunner<T extends BlockOperationRunner.BlockOperation<T, ?>,
 	U, V extends Enum<V> & InGameOperationRunner.CalculatorGenerator<U>>
 	extends InGameOperationRunner<T, U, V> {
 	protected final SimpleSpaceOctreeMap<Collection<T>> map = new SimpleSpaceOctreeMap<>();
 
-	Collection<T> getOperations(BlockPos pos) { return map.get(pos); }
+	protected Collection<T> getOperations(BlockPos pos) { return map.get(pos); }
 
 	BlockOperationRunner(EnumArrayOptionListConfig<V> bypassMethodConfig)
 	{ super(bypassMethodConfig); }
@@ -47,7 +47,6 @@ abstract class BlockOperationRunner<T extends BlockOperationRunner.BlockOperatio
 	protected abstract boolean forEachPrepare(TickOperationBasicData<U> data);
 	protected abstract boolean forEachAction(TickOperationBasicData<U> data, BlockPos pos, Collection<T> operationInstances);
 	protected abstract void afterAction(TickOperationBasicData<U> data);
-
 
 	@Override protected boolean isEmpty() { return map.isEmpty(); }
 

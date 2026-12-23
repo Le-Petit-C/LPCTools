@@ -79,6 +79,7 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 	}
 
 	public static boolean progressedLastTick() { return runner.lastProgressTick + 1 >= GameTime.getClientTickCount(); }
+	public static boolean directionInterrupts(InGameManager manager) { return runner.directionInterrupts(manager); }
 
 	private static final BlockBreakRunner runner = new BlockBreakRunner();
 
@@ -87,6 +88,13 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 
 		BlockBreakRunner() { super(blockBreakBypass); }
 
+		public boolean directionInterrupts(InGameManager manager) {
+			if(!manager.isDestroying()) return false;
+			BlockPos destroyingPos = manager.getDestroyBlockPos();
+			if(!map.containsKey(destroyingPos)) return false;
+			StatusCalculator calculator = createBypassCalculator(manager);
+			return calculator.getHitDirection(destroyingPos) == null;
+		}
 		@Override protected boolean prepare(TickOperationBasicData<StatusCalculator> data) {
 			return !data.manager().gameModeExtraData().continueBreakUpdatedThisTick();
 		}

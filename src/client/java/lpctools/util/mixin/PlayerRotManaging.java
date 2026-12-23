@@ -2,6 +2,7 @@ package lpctools.util.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import lpctools.util.MathUtils;
+import lpctools.util.inGame.BlockBreaking;
 import lpctools.util.inGame.InGameManager;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.player.LocalPlayer;
@@ -107,6 +108,10 @@ public class PlayerRotManaging {
 				targetXRotDegrees = Math.fma(k, dXRot, xRotLast);
 			}
 			else if(!hasTargetRot) rotModifiedLastTick = false;
+			if(!allowRotateTo(targetYRotDegrees, targetXRotDegrees)) {
+				targetYRotDegrees = yRotLast;
+				targetXRotDegrees = xRotLast;
+			}
 			instance.setYRot(targetYRotDegrees);
 			instance.setXRot(targetXRotDegrees);
 			try {
@@ -116,6 +121,23 @@ public class PlayerRotManaging {
 				instance.setXRot(oldXRot);
 			}
 			hasTargetRot = false;
+		}
+	}
+
+	private static boolean allowRotateTo(float targetYRotDegrees, float targetXRotDegrees) {
+		InGameManager manager = InGameManager.get();
+		if(manager == null) return false;
+		LocalPlayer player = manager.player;
+		float oldYRot = player.getYRot();
+		float oldXRot = player.getXRot();
+		player.setYRot(targetYRotDegrees);
+		player.setXRot(targetXRotDegrees);
+		try {
+			return !BlockBreaking.directionInterrupts(manager);
+		}
+		finally {
+			player.setYRot(oldYRot);
+			player.setXRot(oldXRot);
 		}
 	}
 }
