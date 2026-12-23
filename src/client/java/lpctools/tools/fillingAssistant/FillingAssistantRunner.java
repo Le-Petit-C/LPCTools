@@ -1,25 +1,22 @@
 package lpctools.tools.fillingAssistant;
 
 import lpctools.compact.derived.ShapeList;
-import lpctools.generic.OperationSpeedLimit;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.tools.ToolUtils;
 import lpctools.util.DataUtils;
 import lpctools.util.GuiUtils;
 import lpctools.util.HandRestock;
+import lpctools.util.inGame.BlockPlacing;
 import lpctools.util.inGame.InGameManager;
+import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,20 +25,11 @@ import org.jspecify.annotations.NonNull;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.Queue;
-import java.util.function.Predicate;
 
 import static lpctools.tools.fillingAssistant.FillingAssistant.*;
 import static lpctools.util.BlockUtils.*;
 
-public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registries.InGameEndMouse, ToolUtils.ToolRunner {
-    public void setTestDistance(int distance){
-        if(testDistance == distance) return;
-        testDistance = distance;
-        testSize = distance * 2 + 1;
-        map = new boolean[testSize][testSize][testSize];
-        testBuffer = new boolean[testSize][testSize][testSize];
-    }
-
+public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registries.InGameEndMouse, ToolUtils.ToolRunner, QuietAutoCloseable {
     @Override public void onEndTick(@NonNull Minecraft client){
         if(client.isPaused()) return;
         InGameManager manager = InGameManager.get(client);
@@ -57,49 +45,98 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
             disableTool("GUIOpened");
             return;
         }
-        Predicate<ItemStack> restockTest = new HandRestock.SearchInSet(getPlaceableItems());
-        if(HandRestock.search(restockTest, interactionHand.offhandPriority()) == -1){//这个或许应该放在函数末尾，但是放在这里似乎也没什么坏处
+        if(HandRestock.search(placeableItemsConfig::containsStack, FillingAssistant.interactionHand.offhandPriority()) == -1) {
             disableTool("placeableItemRanOut");
             return;
         }
-        setTestDistance(testDistanceConfig.getAsInt());
-        Vec3 eyePos = manager.playerEyePos();
-        BlockPos eyeBlockPos = new BlockPos((int)Math.floor(eyePos.x()), (int)Math.floor(eyePos.y()), (int)Math.floor(eyePos.z()));
-        ShapeList shapeList = limitFillingRange.buildShapeList();
-        initializeMap(shapeList, eyeBlockPos, manager.level);
-        DimensionType dimensionType = manager.dimensionType();
-        int bottom = dimensionType.minY();
-        int ceiling = bottom + dimensionType.height();
-        var limit = OperationSpeedLimit.root().limitWithRestock(restockTest, interactionHand.offhandPriority());
-        for(BlockPos pos : reachDistanceConfig.iterateFromFurthest(eyePos)) {
-            if(!limit.hasReservedTimes()) break;
-            if(pos.getY() < bottom) continue;
-            if(pos.getY() >= ceiling) continue;
-            if(!shapeList.testPos(pos)) continue;
-            if(tryPut(manager, pos, limit)) {
-                if(isUnpassable(pos)){
-                    setMapVec3i(pos.subtract(currentPosition), true);
-                    continue;
-                }
-            }
-            if(!FAConfig.getBooleanValue()) break;
-		}
+        recalculateScheduledPlacements(manager);
     }
+
     @Override public void onInGameEndMouse(MouseButtonInfo input, int action) {
         if(disableOnLeftDownConfig.getAsBoolean() && input.button() == 0 && action == 1)
             disableTool("mouseLeftDown");
     }
 
-    private boolean put(InGameManager manager, BlockPos blockPos, OperationSpeedLimit restockLimit) {
-        restockLimit.costInteractBlock(); // 不管有没有成功，useItemOn一次都算是use了一次。另外这里同时也能立刻触发restock而避免放下“上一次拿着的方块”
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(blockPos), Direction.UP, blockPos.mutable(), false);
-        return manager.useItemOn(interactionHand.getHand(), hit) == InteractionResult.SUCCESS;
+    @Override public void registerAll(boolean b) {
+        Registries.END_CLIENT_TICK.register(this, b);
+        Registries.IN_GAME_END_MOUSE.register(this, b);
     }
+
+    @Override public void close() {
+        registerAll(false);
+        if(placingCollection != null) {
+            placingCollection.close();
+            placingCollection = null;
+        }
+    }
+
     private BlockPos currentPosition;//当前map区域的xyz值最小角坐标
     private int testDistance = -1;
     private int testSize = -1;
     private boolean @NotNull [] @NotNull [] @NotNull [] map = new boolean[0][][];
     private boolean @NotNull [] @NotNull [] @NotNull [] testBuffer = new boolean[0][][];
+    private BlockPlacing.BlockPlacingCollection placingCollection;
+
+    void resetPlacingCollection() {
+        if(placingCollection != null) placingCollection.close();
+        var hand = interactionHand.getHand();
+        placingCollection = BlockPlacing.createBlockPlacingCollection(
+            pos -> {
+                var res = BlockPlacing.schedulePlace(pos, placeableItemsConfig::containsStack, placeableItemsConfig::containsState, hand);
+                res.appendCallback(placing -> {
+                    if(placing.getState() == BlockPlacing.PlacingState.SUCCEEDED)
+                        recalculateScheduledPlacements(InGameManager.get());
+                });
+                return res;
+            }
+        );
+    }
+
+    private BlockPlacing.BlockPlacingCollection getPlacingCollection() {
+        if(placingCollection == null) resetPlacingCollection();
+        return placingCollection;
+    }
+
+    private void setTestDistance(int distance){
+        if(testDistance == distance) return;
+        testDistance = distance;
+        testSize = distance * 2 + 1;
+        map = new boolean[testSize][testSize][testSize];
+        testBuffer = new boolean[testSize][testSize][testSize];
+    }
+
+    private void recalculateScheduledPlacements(InGameManager manager) {
+        if(manager == null) {
+            if(placingCollection != null)
+                placingCollection.clear();
+            return;
+        }
+
+        setTestDistance(testDistanceConfig.getAsInt());
+        ShapeList shapeList = limitFillingRange.buildShapeList();
+        Vec3 eyePos = manager.playerEyePos();
+        BlockPos eyeBlockPos = new BlockPos((int)Math.floor(eyePos.x()), (int)Math.floor(eyePos.y()), (int)Math.floor(eyePos.z()));
+        initializeMap(shapeList, eyeBlockPos, manager.level);
+        DimensionType dimensionType = manager.dimensionType();
+        int bottom = dimensionType.minY();
+        int ceiling = bottom + dimensionType.height();
+
+        try (var scheduler = getPlacingCollection().startUpdatePlacings()) {
+            for(BlockPos pos : reachDistanceConfig.iterateFromFurthest(eyePos)) {
+                if(pos.getY() < bottom) continue;
+                if(pos.getY() >= ceiling) continue;
+                if(!shapeList.testPos(pos)) continue;
+                if(tryPut(manager, pos, scheduler)) {
+                    if(isUnpassable(pos)){
+                        setMapVec3i(pos.subtract(currentPosition), true);
+                        continue;
+                    }
+                }
+                if(!FAConfig.getBooleanValue()) break;
+            }
+        }
+    }
+
     private void resetTestBuffer(){
         for (boolean[][] bufferX : testBuffer) {
             for (boolean[] bufferXY : bufferX) {
@@ -250,7 +287,7 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
         setMapVec3i(mapPos, false);
         return a == numPositions;
     }
-    private boolean tryPut(InGameManager manager, BlockPos pos, OperationSpeedLimit restockLimit){
+    private boolean tryPut(InGameManager manager, BlockPos pos, BlockPlacing.BlockPlacingCollection.PlacingScheduler placingScheduler){
         if (!isReplaceable(pos)) return false;
         if (isUnpassable(pos)) return false;
         if (required(manager, pos)) return false;
@@ -260,13 +297,10 @@ public class FillingAssistantRunner implements ClientTickEvents.EndTick, Registr
         if (required(manager, pos.south())) return false;
         if (required(manager, pos.above())) return false;
         if (required(manager, pos.below())) return false;
-        if (canPut(pos.subtract(currentPosition)))
-            return put(manager, pos, restockLimit);
+        if (canPut(pos.subtract(currentPosition))) {
+            placingScheduler.schedulePlace(pos);
+            return true;
+        }
         return false;
-    }
-
-    @Override public void registerAll(boolean b) {
-        Registries.END_CLIENT_TICK.register(this, b);
-        Registries.IN_GAME_END_MOUSE.register(this, b);
     }
 }
