@@ -18,6 +18,6 @@ public class ModsScreenMixin {
 	@Inject(method = "safelyOpenConfigScreen", at = @At("HEAD"), remap = false)
 	void injectSafelyOpenConfigScreenHead(String modId, CallbackInfo ci){
 		if(modMenuPlayClickSound.getAsBoolean())
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f, 1.0f));
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 	}
 }
