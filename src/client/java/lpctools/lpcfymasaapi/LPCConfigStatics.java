@@ -144,6 +144,9 @@ public interface LPCConfigStatics {
     static ReachDistanceConfig addReachDistanceConfig(ILPCConfigList list, @Nullable ILPCValueChangeCallback callback){
         return list.addConfig(new ReachDistanceConfig(list, callback));
     }
+    static InteractionHandConfig addInteractionHandConfig(ILPCConfigList list, boolean defaultBoolean, ILPCValueChangeCallback callback){
+        return list.addConfig(new InteractionHandConfig(list, defaultBoolean, callback));
+    }
     static InteractionHandConfig addInteractionHandConfig(ILPCConfigList list, boolean defaultBoolean){
         return list.addConfig(new InteractionHandConfig(list, defaultBoolean));
     }
@@ -360,6 +363,9 @@ public interface LPCConfigStatics {
     }
     static InteractionHandConfig addInteractionHandConfig(boolean defaultBoolean){
         return addInteractionHandConfig(peekConfigList(), defaultBoolean);
+    }
+    static InteractionHandConfig addInteractionHandConfig(boolean defaultBoolean, ILPCValueChangeCallback callback){
+        return addInteractionHandConfig(peekConfigList(), defaultBoolean, callback);
     }
     static <T> ConfigListOptionListConfigEx<T> addConfigListOptionListConfigEx(@NotNull String nameKey){
         return addConfigListOptionListConfigEx(peekConfigList(), nameKey);

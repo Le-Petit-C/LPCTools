@@ -204,6 +204,8 @@
 	"lpctools.configs.tools.LC.limitRange.expandRange.comment": "拓展一格清理空間\n期望效果是清空限制範圍內部所有流體和清理用方塊\n一般來說，如果不開啟這個並且限制範圍泡在水裡\n最終的結果會是留下區域內最靠外一層清理用方塊用來擋水",
 	"lpctools.configs.tools.LC.liquidSourceOnly.name": "僅流體源",
 	"lpctools.configs.tools.LC.liquidSourceOnly.comment": "開啟後會僅填充替換流體源而不理會由流體源流出的流體方塊",
+	"lpctools.configs.tools.LC.breakBlocks.name": "破壞方塊",
+	"lpctools.configs.tools.LC.breakBlocks.comment": "控制流體清理工具是否可以破壞方塊\n開啟時會破壞含流體的方塊以及不再需要擋水的清理用方塊\n關閉時只會放置清理用方塊，不會破壞任何方塊",
 	"lpctools.configs.tools.FF.name": "假空氣填充",
 	"lpctools.configs.tools.FF.comment": "在客戶端用完整固體方塊填充封閉的非固體連通塊，同時保留方塊實體位置作為連通格。\n這樣能剔除不可見的面，也能抵消伺服器反礦透發來的假空氣。\n實體眼部、方塊更新和跨區塊邊界會重新開啟對應區域，避免把真實實體或變化埋進填充方塊。\n預設只有生物實體會觸發暴露，惱鬼預設在不暴露清單中。",
 	"lpctools.configs.tools.FF.fillerBlock.name": "填充方塊",

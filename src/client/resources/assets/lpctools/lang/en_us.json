@@ -200,6 +200,8 @@
 	"lpctools.configs.tools.LC.limitRange.expandRange.comment": "Expands the cleaning area by one block\nAims to completely remove all fluids and cleanup blocks within the defined area\nWhen disabled in water-submerged scenarios,\nthe outermost layer of cleanup blocks will remain as water barriers",
 	"lpctools.configs.tools.LC.liquidSourceOnly.name": "Liquid Source Only",
 	"lpctools.configs.tools.LC.liquidSourceOnly.comment": "When enabled, only fluid source blocks will be filled/replaced, ignoring flowing fluid blocks that originate from the source.",
+	"lpctools.configs.tools.LC.breakBlocks.name": "Break Blocks",
+	"lpctools.configs.tools.LC.breakBlocks.comment": "Controls whether Liquid Cleaner can break blocks\nWhen enabled, blocks containing liquid and cleaning blocks no longer needed to hold back liquid are broken\nWhen disabled, the tool only places cleaning blocks and never breaks blocks",
 	"lpctools.configs.tools.FF.name": "Fake Air Fill",
 	"lpctools.configs.tools.FF.comment": "Client-side fills sealed non-solid pockets with a full solid filler block, keeping block-entity positions as connectors.\nThis culls hidden faces and can neutralize fake air sent by server anti-xray.\nEntity eye positions, block updates and chunk borders can reopen hidden areas so real entities and changes are not buried.\nBy default only living entities trigger exposure; Vex is in the no-expose list.",
 	"lpctools.configs.tools.FF.fillerBlock.name": "Filler Block",

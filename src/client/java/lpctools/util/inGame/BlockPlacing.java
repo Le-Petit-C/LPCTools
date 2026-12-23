@@ -5,6 +5,7 @@ import lpctools.generic.OperationSpeedLimit;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.util.DataUtils;
 import lpctools.util.DirectionVectorPredicator;
+import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -15,9 +16,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
-import java.util.Arrays;
-import java.util.Collection;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlacing, BlockPlacing.PlacingState, BlockPlacing.BlockPlacingRunner> implements BlockInteraction.Prepare, Consumer<BlockInteraction>, BlockOperationRunner.BlockOperation<BlockPlacing, BlockPlacing.PlacingState> {
@@ -162,6 +163,53 @@ public class BlockPlacing extends InGameOperationRunner.BasicOperation<BlockPlac
 	}
 
 	private static final BlockPlacingRunner runner = new BlockPlacingRunner();
+
+	public static BlockPlacing scheduleRemoveOnResultPlaceIfAbsent(Map<BlockPos, BlockPlacing> map, BlockPos pos
+		, Function<? super BlockPos, ? extends BlockPlacing> placer) {
+		return map.computeIfAbsent(pos.immutable(), p->{
+			var res = placer.apply(p);
+			res.appendRemoveOnResultCallback(map);
+			return res;
+		});
+	}
+
+	public static BlockPlacingCollection createBlockPlacingCollection(Function<? super BlockPos, ? extends BlockPlacing> placer) {
+		return new BlockPlacingCollection(placer);
+	}
+
+	public static class BlockPlacingCollection implements QuietAutoCloseable {
+		private final HashMap<BlockPos, BlockPlacing> breakingCache = new HashMap<>();
+		private final HashSet<BlockPos> posCache = new HashSet<>();
+		private final Function<? super BlockPos, ? extends BlockPlacing> placer;
+
+		public BlockPlacingCollection(Function<? super BlockPos, ? extends BlockPlacing> placer) {
+			this.placer = placer;
+		}
+
+		public void clear() {
+			ArrayList<BlockPlacing> stored = new ArrayList<>(breakingCache.values());
+			stored.forEach(BlockPlacing::cancel);
+		}
+
+		public interface PlacingScheduler extends QuietAutoCloseable { void schedulePlace(BlockPos pos); }
+		public PlacingScheduler startUpdatePlacings() {
+			posCache.addAll(breakingCache.keySet());
+			return new PlacingScheduler() {
+				@Override public void schedulePlace(BlockPos pos) {
+					scheduleRemoveOnResultPlaceIfAbsent(breakingCache, pos, placer);
+					posCache.remove(pos);
+				}
+				@Override public void close() {
+					posCache.forEach(p->breakingCache.remove(p).cancel());
+					posCache.clear();
+				}
+			};
+		}
+		@Override public void close() {
+			clear();
+			breakingCache.clear();
+		}
+	}
 
 	// blockPlace的targetDirection为放在哪个方向的方块上，玩家朝向需求由BlockPlacing处理
 	public interface StatusCalculator {
