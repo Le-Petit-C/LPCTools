@@ -192,10 +192,10 @@ public class ConfigListConfig<T extends ILPCUniqueConfigBase> extends LPCUniqueC
                 res.add(new ButtonOption(-1, this::minusListener, null, iconButtonAllocator(flipMinusButton ? MaLiLibIcons.PLUS : MaLiLibIcons.MINUS, LeftRight.CENTER)));
             }
             else{
-                res.add(new ButtonOption(-1, (b, _)->posListener(b, 0), null, parent.subConfigs.getFirst() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_UP, LeftRight.CENTER) : null));
-                res.add(new ButtonOption(-1, (b, _)->posListener(b, 1), null, parent.subConfigs.getLast() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER) : null));
-                res.add(new ButtonOption(-1, (b, _)->minusListener(b, 1), null, iconButtonAllocator(MaLiLibIcons.PLUS, LeftRight.CENTER)));
-                res.add(new ButtonOption(-1, (b, _)->minusListener(b, 0), null, iconButtonAllocator(MaLiLibIcons.MINUS, LeftRight.CENTER)));
+                res.add(new ButtonOption(-1, (b, _)->posListener(b, InputConstants.MOUSE_BUTTON_LEFT), null, parent.subConfigs.getFirst() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_UP, LeftRight.CENTER) : null));
+                res.add(new ButtonOption(-1, (b, _)->posListener(b, InputConstants.MOUSE_BUTTON_RIGHT), null, parent.subConfigs.getLast() != this ? iconButtonAllocator(MaLiLibIcons.ARROW_DOWN, LeftRight.CENTER) : null));
+                res.add(new ButtonOption(-1, (b, _)->minusListener(b, InputConstants.MOUSE_BUTTON_RIGHT), null, iconButtonAllocator(MaLiLibIcons.PLUS, LeftRight.CENTER)));
+                res.add(new ButtonOption(-1, (b, _)->minusListener(b, InputConstants.MOUSE_BUTTON_LEFT), null, iconButtonAllocator(MaLiLibIcons.MINUS, LeftRight.CENTER)));
             }
         }
         private int getPosition(){
