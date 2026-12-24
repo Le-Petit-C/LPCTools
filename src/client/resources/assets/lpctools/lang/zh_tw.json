@@ -247,6 +247,8 @@
 	"lpctools.configs.tools.SX.XRayBlocks.block.color.customize": "自訂",
 	"lpctools.configs.tools.SX.useCullFace.name": "使用背面剔除",
 	"lpctools.configs.tools.SX.useCullFace.comment": "決定渲染時是否啟用背面剔除",
+	"lpctools.configs.tools.SX.fluidsAsOccluder.name": "流體視為阻擋",
+	"lpctools.configs.tools.SX.fluidsAsOccluder.comment": "啟用後，僅高亮表面接觸空氣的方塊；水和岩漿不再視為表面",
 	"lpctools.configs.tools.AG.name": "自動砂輪配置",
 	"lpctools.configs.tools.AG.comment": "這個工具能幫您快速處理無用附魔",
 	"lpctools.configs.tools.AG.limitEnchantments.name": "附魔限制",
