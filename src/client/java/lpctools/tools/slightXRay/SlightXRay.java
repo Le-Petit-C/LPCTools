@@ -1,15 +1,35 @@
 package lpctools.tools.slightXRay;
 
+import java.awt.Color;
+
+import org.apache.commons.lang3.mutable.MutableInt;
+
+import com.mojang.blaze3d.platform.NativeImage;
+
 import fi.dy.masa.malilib.util.data.Color4f;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addBooleanConfig;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addColorConfig;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addConfigEx;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addConfigListOptionListConfigEx;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addDoubleConfig;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addIntegerConfig;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.addRangeLimitConfig;
+import static lpctools.lpcfymasaapi.LPCConfigStatics.listStack;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigListOptionListConfigEx;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.RangeLimitConfig;
-import lpctools.lpcfymasaapi.configButtons.transferredConfigs.*;
+import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
+import lpctools.lpcfymasaapi.configButtons.transferredConfigs.ColorConfig;
+import lpctools.lpcfymasaapi.configButtons.transferredConfigs.DoubleConfig;
+import lpctools.lpcfymasaapi.configButtons.transferredConfigs.IntegerConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigList;
 import lpctools.lpcfymasaapi.screen.BlockStateSelection;
 import lpctools.mixin.client.accessors.SpriteContentsAccessor;
 import lpctools.tools.ToolUtils;
 import lpctools.tools.ToolWithRunnerConfig;
+import static lpctools.tools.slightXRay.SlightXRayData.XRayBlocks;
+import static lpctools.tools.slightXRay.SlightXRayData.defaultXRaySelections;
+import static lpctools.tools.slightXRay.SlightXRayData.recordedXRayBlocks;
 import lpctools.util.DataUtils;
 import lpctools.util.MathUtils;
 import net.minecraft.client.Minecraft;
@@ -17,14 +37,6 @@ import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.block.state.BlockState;
-import org.apache.commons.lang3.mutable.MutableInt;
-
-import java.awt.*;
-
-import static lpctools.lpcfymasaapi.LPCConfigStatics.*;
-import static lpctools.tools.slightXRay.SlightXRayData.*;
-
-import com.mojang.blaze3d.platform.NativeImage;
 
 // TODO
 //  bug:开着SlightXRay同时渲染范围限制有效，此时进入世界时会有一些期望的范围外的方块被标注
@@ -47,6 +59,7 @@ public class SlightXRay{
     });
     public static final ColorConfig defaultColor = addColorConfig(byDefaultColor, "defaultColor", new Color4f(0.5f, 0.5f, 1.0f, 0.5f), XRayBlocksConfig::updateDefaultColor);
     public static final BooleanConfig useCullFace = addBooleanConfig("useCullFace", true, SXConfig.runnerApplyCallback(SlightXRayRunner::updateUseCullFace));
+    public static final BooleanConfig fluidsAsOccluder = addBooleanConfig("fluidsAsOccluder", false, SXConfig.runnerApplyCallback(SlightXRayRunner::resetData));
     public static final RangeLimitConfig displayRange = addRangeLimitConfig();
     static {displayRange.setValueChangeCallback(SXConfig.runnerApplyCallback(SlightXRayRunner::updateRangeLimit));}
     static {listStack.pop();}

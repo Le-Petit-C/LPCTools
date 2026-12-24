@@ -1,14 +1,25 @@
 package lpctools.tools.slightXRay;
 
+import org.apache.commons.lang3.mutable.MutableInt;
+import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
+
 import com.google.common.collect.ImmutableMap;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import lpctools.compact.derived.ShapeList;
 import lpctools.generic.ChunkedTaskInstance;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.BlockOuterEdgeHighlightInstance;
 import lpctools.tools.ToolUtils;
+import static lpctools.tools.slightXRay.SlightXRay.displayRange;
+import static lpctools.tools.slightXRay.SlightXRay.fluidsAsOccluder;
+import static lpctools.tools.slightXRay.SlightXRay.useCullFace;
 import lpctools.util.AlgorithmUtils;
+import static lpctools.util.AlgorithmUtils.iterateInManhattanDistance;
+import static lpctools.util.BlockUtils.isFluid;
 import lpctools.util.DataUtils;
+import static lpctools.util.DataUtils.loadedChunks;
 import lpctools.util.Packed;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
@@ -24,15 +35,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import org.apache.commons.lang3.mutable.MutableInt;
-import org.jetbrains.annotations.Nullable;
-import org.jspecify.annotations.NonNull;
-
-import static lpctools.tools.slightXRay.SlightXRay.displayRange;
-import static lpctools.tools.slightXRay.SlightXRay.useCullFace;
-import static lpctools.util.AlgorithmUtils.iterateInManhattanDistance;
-import static lpctools.util.BlockUtils.isFluid;
-import static lpctools.util.DataUtils.loadedChunks;
 
 public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.Load, ClientLevelEvents.AfterClientLevelChange, Registries.ClientWorldChunkSetBlockState, Registries.BetweenRenderFrames, ToolUtils.ToolRunner {
     private final BlockOuterEdgeHighlightInstance highlightInstance = new BlockOuterEdgeHighlightInstance();
@@ -53,8 +55,9 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
     
     @Override public void onClientWorldChunkSetBlockState(LevelChunk chunk, BlockPos pos, @Nullable BlockState lastState, @Nullable BlockState newState) {
         if(newState == null) newState = Blocks.AIR.defaultBlockState();
-        if(isFluid(newState.getBlock())) return;
-        if(doShowAround(newState)){
+        boolean changedToFluid = isFluid(newState.getBlock());
+        if(changedToFluid && !fluidsAsOccluder.getAsBoolean()) return;
+        if(doShowAround(newState) || changedToFluid){
             for(BlockPos pos1 : iterateInManhattanDistance(pos, 2))
                 testPos(chunk.getLevel(), pos1);
         }
@@ -80,7 +83,10 @@ public class SlightXRayRunner implements QuietAutoCloseable, ClientChunkEvents.L
         taskInstance.close();
     }
     
-    private static boolean doShowAround(BlockState state){ return !state.canOcclude() || state.propagatesSkylightDown(); }
+    private static boolean doShowAround(BlockState state){
+        if(fluidsAsOccluder.getAsBoolean()) return state.isAir();
+        return !state.canOcclude() || state.propagatesSkylightDown();
+    }
     
     void setRangeLimit(ShapeList rangeLimit) {
         highlightInstance.setRangeLimit(rangeLimit);
