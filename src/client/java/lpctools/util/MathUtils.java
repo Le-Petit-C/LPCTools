@@ -229,6 +229,8 @@ public class MathUtils {
 	@Contract(pure = true) public static float YRotOrDefault(float x, float y, float z, float def) { return x == 0 && z == 0 ? def : (float)Math.atan2(-x, z); }
 	@Contract("_,_,_,_,_,_->param6") public static <T extends Vector2d> T XYRotOrDef(double x, double y, double z, double xDef, double yDef, T res) { res.set(XRotOrDefault(x, y, z, xDef), YRotOrDefault(x, y, z, yDef)); return res; }
 	@Contract("_,_,_,_,_,_->param6") public static <T extends Vector2f> T XYRotOrDef(float x, float y, float z, float xDef, float yDef, T res) { res.set(XRotOrDefault(x, y, z, xDef), YRotOrDefault(x, y, z, yDef)); return res; }
+	@Contract("_,_,_->param3") public static <T extends Vector2d> T XYRotOrDef(Vector3dc vec, Vector2dc def, T res) { res.set(XRotOrDefault(vec.x(), vec.y(), vec.z(), def.x()), YRotOrDefault(vec.x(), vec.y(), vec.z(), def.y())); return res; }
+	@Contract("_,_,_->param3") public static <T extends Vector2f> T XYRotOrDef(Vector3fc vec, Vector2fc def, T res) { res.set(XRotOrDefault(vec.x(), vec.y(), vec.z(), def.x()), YRotOrDefault(vec.x(), vec.y(), vec.z(), def.y())); return res; }
 	@Contract("_,_,_->param3") public static <T extends Vector3d> T viewVecFromXYRot(double xRot, double yRot, T res) {
 		double yCos = Math.cos(yRot);
 		double ySin = Math.sin(yRot);

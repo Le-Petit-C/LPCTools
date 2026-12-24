@@ -111,6 +111,8 @@
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.comment": "限制每游戏刻发送到服务器的旋转速度，避免触发旋转速度检测",
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.maxRotateSpeed.name": "最大旋转速度",
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.maxRotateSpeed.comment": "每游戏刻的最大旋转速度（弧度）",
+	"lpctools.configs.generic.bypassing.restrictRotateSpeed.forceClampRotateSpeed.name": "修正旋转强制限速",
+	"lpctools.configs.generic.bypassing.restrictRotateSpeed.forceClampRotateSpeed.comment": "开启旋转速度限制时，也限制为了保持当前挖掘目标可命中而修正的旋转角度\n关闭时，修正旋转可以不受最大旋转速度限制，直接转向可命中的方向",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.name": "方块挖掘判定方式",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.comment": "判定玩家能否够到并挖掘方块的方式",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.none.title": "无（仅距离）",

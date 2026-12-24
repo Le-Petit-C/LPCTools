@@ -111,6 +111,8 @@
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.comment": "Limit the rotation speed sent to the server per tick to avoid triggering rotation speed checks",
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.maxRotateSpeed.name": "Max Rotate Speed",
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.maxRotateSpeed.comment": "Maximum rotation speed in radians per tick",
+	"lpctools.configs.generic.bypassing.restrictRotateSpeed.forceClampRotateSpeed.name": "Force Clamp Correction Rotation",
+	"lpctools.configs.generic.bypassing.restrictRotateSpeed.forceClampRotateSpeed.comment": "When rotation speed is limited, also cap the corrective rotation used to keep the current mining target hittable\nWhen disabled, the corrective rotation may bypass the limit to aim at the target directly",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.name": "Block Break Bypass Method",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.comment": "Method used to determine whether the player can reach and mine a block",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.none.title": "None (distance only)",

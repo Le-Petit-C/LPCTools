@@ -2,25 +2,27 @@ package lpctools.util.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import lpctools.util.MathUtils;
+import lpctools.util.data.minecraft.Vector3fEx;
 import lpctools.util.inGame.BlockBreaking;
 import lpctools.util.inGame.InGameManager;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.ApiStatus;
+import org.joml.Vector2f;
 import org.joml.Vector3fc;
 
 import static lpctools.generic.Bypassing.*;
 import static lpctools.util.MathUtils.*;
 
 public class PlayerRotManaging {
-	private static float targetYRot, targetXRot;
+	private static final Vector2f targetRot = new Vector2f();
 	private static boolean hasTargetRot = false;
 	private static boolean rotModifiedLastTick = false;
 
 	public static void setTargetRot(float YRot, float XRot) {
-		targetYRot = modToCenter(YRot, Mth.TWO_PI);
-		targetXRot = Math.clamp(XRot, -Mth.HALF_PI, Mth.HALF_PI);
+		targetRot.y = modToCenter(YRot, Mth.TWO_PI);
+		targetRot.x = Math.clamp(XRot, -Mth.HALF_PI, Mth.HALF_PI);
 		hasTargetRot = true;
 	}
 
@@ -69,7 +71,7 @@ public class PlayerRotManaging {
 		float targetYRot = modToCenter(YRot, Mth.TWO_PI);
 		float targetXRot = Math.clamp(XRot, -Mth.HALF_PI, Mth.HALF_PI);
 		if(!hasTargetRot || MathUtils.rotDistanceSquared(playerYRot, playerXRot, targetYRot, targetXRot)
-			< MathUtils.rotDistanceSquared(playerYRot, playerXRot, PlayerRotManaging.targetYRot, PlayerRotManaging.targetXRot)
+			< MathUtils.rotDistanceSquared(playerYRot, playerXRot, PlayerRotManaging.targetRot.y, PlayerRotManaging.targetRot.x)
 		) setTargetRot(YRot, XRot);
 	}
 
@@ -84,60 +86,58 @@ public class PlayerRotManaging {
 	}
 
 	@ApiStatus.Internal
-	public static void wrapSendPositionInTick(LocalPlayer instance, Operation<Void> original, float yRotLast, float xRotLast) {
+	public static void wrapSendPositionInTick(LocalPlayer player, Operation<Void> original, Vector2f rotLastDegrees) {
 		if(!rotModifiedLastTick && !hasTargetRot)
-			original.call(instance);
+			original.call(player);
 		else {
-			float oldYRot = instance.getYRot();
-			float oldXRot = instance.getXRot();
-			float targetYRotDegrees, targetXRotDegrees;
-			if (hasTargetRot) {
-				targetYRotDegrees = PlayerRotManaging.targetYRot * (180 / Mth.PI);
-				targetXRotDegrees = PlayerRotManaging.targetXRot * (180 / Mth.PI);
-				rotModifiedLastTick = true;
-			} else {
-				targetYRotDegrees = oldYRot;
-				targetXRotDegrees = oldXRot;
+			Vector2f suppressedRotDegrees = new Vector2f(player.getXRot(), player.getYRot());
+			Vector2f suppressedRot = new Vector2f(suppressedRotDegrees).mul(Mth.PI / 180);
+			Vector2f targetRot = new Vector2f();
+			Vector2f rotLast = new Vector2f(rotLastDegrees).mul(Mth.PI / 180);
+			if (hasTargetRot) targetRot.set(PlayerRotManaging.targetRot);
+			else targetRot.set(suppressedRot);
+			if(restrictRotateSpeed.getBooleanValue()) clampRot(rotLast, targetRot);
+			setPlayerRot(player, targetRot);
+			InGameManager manager = InGameManager.get();
+			if(manager != null) {
+				BlockBreaking.BreakingTester tester = BlockBreaking.createBreakingTester(manager);
+				Vector3fEx directionVec = new Vector3fEx();
+				if(restrictRotateSpeed.getBooleanValue() && tester.testBreakingDirection(directionVec))
+					setPlayerRot(player, clampRot(rotLast, MathUtils.XYRotOrDef(directionVec, rotLast, targetRot)));
+				if(!restrictRotateSpeed.getBooleanValue() || !forceClampRotateSpeed.getBooleanValue()) {
+					if(tester.testBreakingDirection(directionVec))
+						setPlayerRot(player, MathUtils.XYRotOrDef(directionVec, rotLast, targetRot));
+				}
 			}
-			float dYRot = modToCenter(targetYRotDegrees - yRotLast, 360), dXRot = targetXRotDegrees - xRotLast;
-			float rotDistance = Mth.sqrt(dYRot * dYRot + dXRot * dXRot) * (Mth.PI / 180);
-			float maxRotSpeed = (float) maxRotateSpeed.getDoubleValue();
-			if(rotDistance > maxRotSpeed) {
-				float k = maxRotSpeed / rotDistance;
-				targetYRotDegrees = Math.fma(k, dYRot, yRotLast);
-				targetXRotDegrees = Math.fma(k, dXRot, xRotLast);
-			}
-			else if(!hasTargetRot) rotModifiedLastTick = false;
-			if(!allowRotateTo(targetYRotDegrees, targetXRotDegrees)) {
-				targetYRotDegrees = yRotLast;
-				targetXRotDegrees = xRotLast;
-			}
-			instance.setYRot(targetYRotDegrees);
-			instance.setXRot(targetXRotDegrees);
 			try {
-				original.call(instance);
+				original.call(player);
 			} finally {
-				instance.setYRot(oldYRot);
-				instance.setXRot(oldXRot);
+				setPlayerRotDegrees(player, suppressedRotDegrees);
 			}
+			rotModifiedLastTick = !targetRot.equals(suppressedRot);
 			hasTargetRot = false;
 		}
 	}
 
-	private static boolean allowRotateTo(float targetYRotDegrees, float targetXRotDegrees) {
-		InGameManager manager = InGameManager.get();
-		if(manager == null) return false;
-		LocalPlayer player = manager.player;
-		float oldYRot = player.getYRot();
-		float oldXRot = player.getXRot();
-		player.setYRot(targetYRotDegrees);
-		player.setXRot(targetXRotDegrees);
-		try {
-			return !BlockBreaking.directionInterrupts(manager);
+	private static Vector2f clampRot(Vector2f rotLast, Vector2f rotToClamp) {
+		Vector2f dRot = new Vector2f(rotToClamp.x - rotLast.x, modToCenter(rotToClamp.y - rotLast.y, Mth.PI * 2));
+		float rotDistance = dRot.length();
+		float maxRotSpeed = (float) maxRotateSpeed.getDoubleValue();
+		if(rotDistance > maxRotSpeed) {
+			float k = maxRotSpeed / rotDistance;
+			rotLast.fma(k, dRot, rotToClamp);
 		}
-		finally {
-			player.setYRot(oldYRot);
-			player.setXRot(oldXRot);
-		}
+		return rotToClamp;
+	}
+
+	private static void setPlayerRot(LocalPlayer player, Vector2f rot) {
+		final float scaler = 180 / Mth.PI;
+		player.setYRot(rot.y * scaler);
+		player.setXRot(rot.x * scaler);
+	}
+
+	private static void setPlayerRotDegrees(LocalPlayer player, Vector2f rotDegrees) {
+		player.setYRot(rotDegrees.y);
+		player.setXRot(rotDegrees.x);
 	}
 }

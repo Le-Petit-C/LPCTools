@@ -111,6 +111,8 @@
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.comment": "限制每遊戲刻發送到伺服器的旋轉速度，避免觸發旋轉速度偵測",
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.maxRotateSpeed.name": "最大旋轉速度",
 	"lpctools.configs.generic.bypassing.restrictRotateSpeed.maxRotateSpeed.comment": "每遊戲刻的最大旋轉速度（弧度）",
+	"lpctools.configs.generic.bypassing.restrictRotateSpeed.forceClampRotateSpeed.name": "修正旋轉強制限速",
+	"lpctools.configs.generic.bypassing.restrictRotateSpeed.forceClampRotateSpeed.comment": "開啟旋轉速度限制時，也限制為了保持目前挖掘目標可命中而修正的旋轉角度\n關閉時，修正旋轉可以不受最大旋轉速度限制，直接轉向可命中的方向",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.name": "方塊挖掘判定方式",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.comment": "判定玩家能否夠到並挖掘方塊的方式",
 	"lpctools.configs.generic.bypassing.blockBreakBypass.none.title": "無（僅距離）",
