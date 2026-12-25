@@ -5,7 +5,9 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigListOptionListConfigEx;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.RangeLimitConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.*;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockStateSelectionListConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigList;
+import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import lpctools.lpcfymasaapi.screen.BlockStateSelection;
 import lpctools.mixin.client.accessors.SpriteContentsAccessor;
 import lpctools.tools.ToolUtils;
@@ -31,6 +33,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 //  暂时不知道如何修复
 public class SlightXRay{
     public static final ToolWithRunnerConfig<SlightXRayRunner> SXConfig = ToolUtils.configBuilder("SX").withToolRunner(SlightXRayRunner::new).build();
+    private static final ILPCValueChangeCallback resetDataCallback = SXConfig.runnerApplyCallback(SlightXRayRunner::resetData);
     static {listStack.push(SXConfig);}
     public static final ColoredBlockStateListConfig XRayBlocksConfig = addConfigEx(l->new ColoredBlockStateListConfig(l, "XRayBlocks"));
     public static final ConfigListOptionListConfigEx<DefaultColorMethod> defaultColorMethod = addConfigListOptionListConfigEx("defaultColorMethod", XRayBlocksConfig::updateDefaultColor);
@@ -47,7 +50,10 @@ public class SlightXRay{
     });
     public static final ColorConfig defaultColor = addColorConfig(byDefaultColor, "defaultColor", new Color4f(0.5f, 0.5f, 1.0f, 0.5f), XRayBlocksConfig::updateDefaultColor);
     public static final BooleanConfig useCullFace = addBooleanConfig("useCullFace", true, SXConfig.runnerApplyCallback(SlightXRayRunner::updateUseCullFace));
-    public static final BooleanConfig fluidsAsOccluder = addBooleanConfig("fluidsAsOccluder", false, SXConfig.runnerApplyCallback(SlightXRayRunner::resetData));
+    public static final BooleanConfig fluidsAsOccluder = addBooleanConfig("fluidsAsOccluder", false, resetDataCallback);
+    public static final BlockStateSelectionListConfig extraOccluderStates = addConfigEx(p -> new BlockStateSelectionListConfig(p, "extraOccluderStates", null, resetDataCallback));
+    public static final BlockStateSelectionListConfig extraTranslucentStates = addConfigEx(p -> new BlockStateSelectionListConfig(p, "extraTranslucentStates", null, resetDataCallback));
+    public static final BlockStateSelectionListConfig alwaysTrustStates = addConfigEx(p -> new BlockStateSelectionListConfig(p, "alwaysTrustStates", null, resetDataCallback));
     public static final RangeLimitConfig displayRange = addRangeLimitConfig();
     static {displayRange.setValueChangeCallback(SXConfig.runnerApplyCallback(SlightXRayRunner::updateRangeLimit));}
     static {listStack.pop();}
