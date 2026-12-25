@@ -243,6 +243,8 @@
 	"lpctools.configs.tools.SX.XRayBlocks.block.color.customize": "Customize",
 	"lpctools.configs.tools.SX.useCullFace.name": "Use Cull Face",
 	"lpctools.configs.tools.SX.useCullFace.comment": "Decide whether use Cull Face when rendering",
+	"lpctools.configs.tools.SX.fluidsAsOccluder.name": "Fluids Count As Occluders",
+	"lpctools.configs.tools.SX.fluidsAsOccluder.comment": "When enabled, only selected blocks next to air are highlighted; fluids no longer count as an exposed surface",
 	"lpctools.configs.tools.AG.name": "Auto Grindstone",
 	"lpctools.configs.tools.AG.comment": "This tool helps you erase useless enchantments",
 	"lpctools.configs.tools.AG.limitEnchantments.name": "Limit Enchantments",
