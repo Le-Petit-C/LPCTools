@@ -535,6 +535,8 @@
 	"lpctools.configs.tweaks.disablePitchClamp.comment": "去掉原版对播放音高的 [0.5, 2] 限制",
 	"lpctools.configs.tweaks.modMenuPlayClickSound.name": "模组菜单播放点击音",
 	"lpctools.configs.tweaks.modMenuPlayClickSound.comment": "让“模组菜单”模组在打开任何模组的配置菜单时都播放点击音",
+	"lpctools.configs.tweaks.disableSuffocationOverlay.name": "禁用窒息界面",
+	"lpctools.configs.tweaks.disableSuffocationOverlay.comment": "开启后不再绘制相机被方块遮挡时的压暗方块纹理\n仅影响画面，不改变移动、碰撞、窒息伤害或任何服务端逻辑",
 	"lpctools.configs.tweaks.lpcfyTweakerooList.name": "LPC化Tweakeroo列表配置",
 	"lpctools.configs.tweaks.lpcfyTweakerooList.comment": "使用LPCTools风格的配置列表取代部分Tweakeroo的列表配置",
 	"lpctools.configs.tweaks.extraBlockBreakCooldown.name": "额外挖掘冷却",

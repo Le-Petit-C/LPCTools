@@ -533,6 +533,8 @@
 	"lpctools.configs.tweaks.disablePitchClamp.comment": "Removes vanilla's [0.5, 2] limit on the played pitch",
 	"lpctools.configs.tweaks.modMenuPlayClickSound.name": "ModMenu Play ClickSound",
 	"lpctools.configs.tweaks.modMenuPlayClickSound.comment": "Let ModMenu play ClickSound when any of the config screen is opened from there",
+	"lpctools.configs.tweaks.disableSuffocationOverlay.name": "Disable Suffocation Overlay",
+	"lpctools.configs.tweaks.disableSuffocationOverlay.comment": "Stops the darkened block-texture overlay from being drawn when the camera is inside a view-blocking block\nVisual only: does not change movement, collision, suffocation damage, or server-side logic",
 	"lpctools.configs.tweaks.lpcfyTweakerooList.name": "LPCfy Tweakeroo List",
 	"lpctools.configs.tweaks.lpcfyTweakerooList.comment": "Make some of Tweakeroo lists use LPCTools style editable config",
 	"lpctools.configs.tweaks.extraBlockBreakCooldown.name": "Extra Block Break Cooldown",

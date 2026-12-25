@@ -37,7 +37,8 @@
     "tweaks.enchantmentLevelFix.MixinTranslationStorage",
     "tweaks.happyGhastRidingTweak.ClientPlayerEntityMixin",
     "tweaks.noteBlockSign.ClientLevelMixin",
-    "tweaks.noteBlockSign.SoundEngineMixin"
+    "tweaks.noteBlockSign.SoundEngineMixin",
+    "tweaks.suffocationOverlay.LevelExtractorTweaksMixin"
   ],
   "mixins": [
     "accessors.AbstractBlockAccessor",
