@@ -5,6 +5,7 @@ import lpctools.LPCTools;
 import lpctools.lpcfymasaapi.LPCConfigList;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.ButtonConfig;
 import lpctools.tools.bedrockKiller.BedrockKiller;
+import lpctools.tools.biomeBorder.BiomeBorder;
 import lpctools.tools.leakPreventer.LeakPreventer;
 import lpctools.tools.autoGrindstone.AutoGrindstone;
 import lpctools.tools.signFractionHelper.SignFractionHelper;
@@ -52,7 +53,8 @@ public class ToolConfigs {
 			TradeReroller.TRConfig,
 			SignFractionHelper.SFConfig,
 			ElytraBounce.EBConfig,
-			FakeFill.FFConfig
+			FakeFill.FFConfig,
+			BiomeBorder.BBConfig
         );
     }
 }

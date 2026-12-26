@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 
 import static lpctools.tools.ToolUtils.clearMapDataOutOfRange;
 
+// TODO 拓展三维 ChunkedTaskInstance (SubChunkedTaskInstance?)
 public class ChunkedTaskInstance implements AutoCloseable {
 	private final Long2ObjectOpenHashMap<RunningTask> runningTasks = new Long2ObjectOpenHashMap<>();
 	// 套两层，第一层用于启动运行前的准备，第二层才是CompletableFuture真正并行运行的任务。Consumer通过设置参数对象成员模拟返回。callbackStatus传入时初始为CONTINUE
@@ -188,21 +189,24 @@ public class ChunkedTaskInstance implements AutoCloseable {
 		}
 		
 		@Override public void betweenFrames() {
-			scheduled = false;
-			Registries.BETWEEN_RENDER_FRAMES.unregister(this);
-			Vec3 camPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
-			for(ChunkedTaskInstance taskInstance : tasks) { taskInstance.scheduled = false; }
-			var cachedTasks = new ArrayList<>(tasks);
-			tasks.clear();
-			double chunkedCamX = camPos.x / 16 - 0.5, chunkedCamZ = camPos.z / 16 - 0.5;
-			if(consumeRunningTasks(chunkedCamX, chunkedCamZ, cachedTasks))
-				startDelayedTasks(chunkedCamX, chunkedCamZ, cachedTasks);
-			for(ChunkedTaskInstance task : cachedTasks)
-				if(!task.runningTasks.isEmpty() || !task.delayedTasks.isEmpty())
-					schedule(task);
+			try (var timer = UpdateTimer.pushTimer()){
+				scheduled = false;
+				Registries.BETWEEN_RENDER_FRAMES.unregister(this);
+				Vec3 camPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
+				for(ChunkedTaskInstance taskInstance : tasks) { taskInstance.scheduled = false; }
+				var cachedTasks = new ArrayList<>(tasks);
+				tasks.clear();
+				double chunkedCamX = camPos.x / 16 - 0.5, chunkedCamZ = camPos.z / 16 - 0.5;
+				if(consumeRunningTasks(timer, chunkedCamX, chunkedCamZ, cachedTasks))
+					startDelayedTasks(timer, chunkedCamX, chunkedCamZ, cachedTasks);
+				for(ChunkedTaskInstance task : cachedTasks)
+					if(!task.runningTasks.isEmpty() || !task.delayedTasks.isEmpty())
+						schedule(task);
+			}
 		}
 		
-		boolean consumeRunningTasks(double chunkedCamX, double chunkedCamZ, ArrayList<ChunkedTaskInstance> tasks) {
+		boolean consumeRunningTasks(UpdateTimer timer, double chunkedCamX, double chunkedCamZ, ArrayList<ChunkedTaskInstance> tasks) {
+			if(timer.isTired()) return false;
 			var runningTasks = nearFirstTasks(tasks, task->task.runningTasks.values(), chunkedCamX, chunkedCamZ);
 			for (RunningTask task : runningTasks) {
 				if(!task.task.isDone()) continue;
@@ -217,11 +221,11 @@ public class ChunkedTaskInstance implements AutoCloseable {
 					task.remove();
 					task.marker.completeExceptionally(t);
 				}
-				if(UpdateCounter.isTired()) return false;
+				if(timer.isTired()) return false;
 			}
 			return true;
 		}
-		void startDelayedTasks(double chunkedCamX, double chunkedCamZ, ArrayList<ChunkedTaskInstance> tasks) {
+		void startDelayedTasks(UpdateTimer timer, double chunkedCamX, double chunkedCamZ, ArrayList<ChunkedTaskInstance> tasks) {
 			int availableTaskCount = runningTasksLimit;
 			for(var task : tasks) availableTaskCount -= task.runningTasks.size();
 			if(availableTaskCount <= 0) return;
@@ -247,7 +251,7 @@ public class ChunkedTaskInstance implements AutoCloseable {
 					}
 					else task.marker.complete(null);
 				}
-				if(UpdateCounter.isTired() || delayedCallback.callbackStatus.shouldBreak) break;
+				if(timer.isTired() || delayedCallback.callbackStatus.shouldBreak) break;
 			}
 		}
 	}

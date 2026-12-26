@@ -4,8 +4,11 @@ import com.google.common.collect.ImmutableSet;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,10 +34,14 @@ public class BlockItemListConfig extends ConfigListConfig<BlockItemConfig> {
 		return blockItems.contains(blockItem);
 	}
 	
-	public boolean contains(Block block){
+	public boolean containsBlock(Block block){
 		tryUpdate();
 		return blocks.contains(block);
 	}
+
+	public boolean containsItem(Item item){ return item instanceof BlockItem blockItem && contains(blockItem); }
+	public boolean containsState(BlockState state){ return containsBlock(state.getBlock()); }
+	public boolean containsStack(ItemStack stack) { return containsItem(stack.getItem()); }
 	
 	public ImmutableSet<BlockItem> getBlockItems(){
 		tryUpdate();

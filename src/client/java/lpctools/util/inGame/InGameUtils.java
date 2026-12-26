@@ -39,6 +39,7 @@ public class InGameUtils {
 		if(player == null || gameMode == null || level == null) return null;
 		else return new InGameManager(player, gameMode, level);
 	}
+	// TODO replace by InGameUtils.getRegistry
 	public static <T> @Nullable Registry<T> getRegistry(ResourceKey<Registry<T>> key) {
 		LocalPlayer player = Minecraft.getInstance().player;
 		if(player == null) return null;

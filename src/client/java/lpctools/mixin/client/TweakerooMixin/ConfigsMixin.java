@@ -1,15 +1,16 @@
 package lpctools.mixin.client.TweakerooMixin;
 
 import fi.dy.masa.tweakeroo.config.Configs;
+import me.fallenbreath.conditionalmixin.api.annotation.Condition;
+import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import static lpctools.tweaks.LPCfyTweakerooList.*;
 
-@Pseudo @Mixin(value = Configs.class, remap = false)
+@Restriction(require = @Condition("tweakeroo")) @Mixin(value = Configs.class, remap = false)
 public class ConfigsMixin {
 	@Inject(method = "loadFromFile", at = @At("HEAD"), remap = false)
 	private static void injectLoadFromFileHead(CallbackInfo ci){

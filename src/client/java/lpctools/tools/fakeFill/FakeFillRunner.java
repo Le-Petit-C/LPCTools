@@ -3,7 +3,7 @@ package lpctools.tools.fakeFill;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.*;
 import lpctools.generic.ChunkedTaskInstance;
-import lpctools.generic.UpdateCounter;
+import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.mixin.client.accessors.ClientboundLevelChunkPacketDataAccessor;
 import lpctools.mixin.client.accessors.LevelAccessor;
@@ -218,7 +218,6 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         data.chunk = chunk;
         if(!data.prefilled) {
             BlockPos.MutableBlockPos tempPos = new BlockPos.MutableBlockPos();
-            UpdateCounter.updated(data.hiddenState.size() * 16);
             ++skipSetBlockStateCheck;
             try {
                 for(var entry : data.hiddenState.int2ObjectEntrySet()) {
@@ -239,7 +238,6 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
             addPendingUpdate(x, z, result.nearbyPending.getByDirection(d));
         }
 
-        UpdateCounter.updated(result.restorePoses.size());
         BlockPos.MutableBlockPos tempPos = new BlockPos.MutableBlockPos();
         if(chunk != null) {
             ++skipSetBlockStateCheck;
@@ -288,18 +286,20 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
     }
 
     private void onChunkLoad(@NonNull LevelChunk chunk) {
-        if (chunk.getLevel() != Minecraft.getInstance().level) return;
-        FFChunkData data = chunkData.get(chunk.getPos());
-        if (data != null && data.chunk == null) {
-            applyChunkData(data, chunk);
-            int rx = data.x, rz = data.z;
-            for(Direction direction : Direction.Plane.HORIZONTAL) {
-                int x = rx + direction.getStepX(), z = rz + direction.getStepZ();
-                addPendingUpdate(x, z, data.nearbyPending.getByDirection(direction));
+        try (var _ = UpdateTimer.pushTimer()) {
+            if (chunk.getLevel() != Minecraft.getInstance().level) return;
+            FFChunkData data = chunkData.get(chunk.getPos());
+            if (data != null && data.chunk == null) {
+                applyChunkData(data, chunk);
+                int rx = data.x, rz = data.z;
+                for(Direction direction : Direction.Plane.HORIZONTAL) {
+                    int x = rx + direction.getStepX(), z = rz + direction.getStepZ();
+                    addPendingUpdate(x, z, data.nearbyPending.getByDirection(direction));
+                }
+                scheduleUpdate(data);
             }
-            scheduleUpdate(data);
+            else scheduleInit(chunk);
         }
-        else scheduleInit(chunk);
     }
 
     private void scheduleInit(LevelChunk chunk) {
@@ -347,7 +347,6 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
     private void prepareInit(LevelChunk chunk, ChunkedTaskInstance.DelayedCallback callback) {
         // 区块快照必须在主线程完成，异步任务只读快照
         ChunkSnapshot snapshot = ChunkSnapshot.of(chunk);
-        UpdateCounter.updated((topY - bottomY) * 16); // 1/16 per block
         prepareInit(snapshot, chunk, null, null, callback);
     }
 

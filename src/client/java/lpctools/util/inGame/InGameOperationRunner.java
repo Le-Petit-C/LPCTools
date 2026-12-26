@@ -92,10 +92,7 @@ abstract class InGameOperationRunner<T extends InGameOperation<T, ?>,
 		}
 
 		float oldYRotRaw = manager.getYRotRaw(), oldXRotRaw = manager.getXRotRaw();
-		V bypassMethodRaw = bypassMethodConfig.get();
-		// 枚举常量可能带类体（getClass() 会是匿名子类，其 getEnumConstants() 返回 null），须用 getDeclaringClass()
-		V bypassMethod = bypassing.getBooleanValue() ? bypassMethodRaw : bypassMethodRaw.getDeclaringClass().getEnumConstants()[0];
-		U bypassCalculator = bypassMethod.createCalculator(manager);
+		U bypassCalculator = createBypassCalculator(manager);
 
 		try (var rotSet = PlayerRotManaging.closerRotSet(manager)) {
 			manager.setRotRaw(manager.yRotLastRaw(), manager.xRotLastRaw());
@@ -105,7 +102,14 @@ abstract class InGameOperationRunner<T extends InGameOperation<T, ?>,
 		}
 	}
 
-	record TickOperationBasicData<U>(InGameManager manager, OperationSpeedLimit limit, PlayerRotManaging.CloserRotSet rotSet, U bypassCalculator, Vec3 playerEyePos, double reachSqr, Vector3fEx vec3fCache) {
+	protected U createBypassCalculator(InGameManager manager) {
+		V bypassMethodRaw = bypassMethodConfig.get();
+		// 枚举常量可能带类体（getClass() 会是匿名子类，其 getEnumConstants() 返回 null），须用 getDeclaringClass()
+		V bypassMethod = bypassing.getBooleanValue() ? bypassMethodRaw : bypassMethodRaw.getDeclaringClass().getEnumConstants()[0];
+		return bypassMethod.createCalculator(manager);
+	}
+
+	protected record TickOperationBasicData<U>(InGameManager manager, OperationSpeedLimit limit, PlayerRotManaging.CloserRotSet rotSet, U bypassCalculator, Vec3 playerEyePos, double reachSqr, Vector3fEx vec3fCache) {
 		TickOperationBasicData(InGameManager manager, PlayerRotManaging.CloserRotSet rotSet, U bypassCalculator) {
 			this(manager, OperationSpeedLimit.root(), rotSet, bypassCalculator, manager.playerEyePos(), square(manager.blockInteractionRange()), new Vector3fEx());
 		}

@@ -2,6 +2,8 @@ package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import lpctools.lpcfymasaapi.render.PositionColorVertex;
 import lpctools.lpcfymasaapi.render.instance.RenderInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import org.joml.Vector3d;
 
 // 平行四边形，逆时针方向定为base->base+u->base+u+v->base+v
@@ -42,6 +44,18 @@ public class Quad extends PositionedShape<PositionColorVertex> {
 	}
 	
 	public Quad(Quad quad) {this(new Vector3d(quad.base), new Vector3d(quad.u), new Vector3d(quad.v), quad.color);}
+
+	public static Quad fullCubeSurface(BlockPos pos, Direction direction, int color, boolean cull) {
+		double x = pos.getX(), y = pos.getY(), z = pos.getZ();
+		return switch (direction) {
+			case WEST  -> new Quad(x,     y,     z,     0, 0, 1, 0, 1, 0, color, cull);
+			case EAST  -> new Quad(x + 1, y,     z,     0, 1, 0, 0, 0, 1, color, cull);
+			case DOWN  -> new Quad(x,     y,     z,     1, 0, 0, 0, 0, 1, color, cull);
+			case UP    -> new Quad(x,     y + 1, z,     0, 0, 1, 1, 0, 0, color, cull);
+			case NORTH -> new Quad(x,     y,     z,     0, 1, 0, 1, 0, 0, color, cull);
+			case SOUTH -> new Quad(x,     y,     z + 1, 1, 0, 0, 0, 1, 0, color, cull);
+		};
+	}
 	
 	public static ShapeRegister<Quad> register(boolean xrays){
 		return genShapeRegister(RenderInstance.defaultRenderInstance(false, xrays));

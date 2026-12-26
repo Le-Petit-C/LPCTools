@@ -57,6 +57,7 @@ public class BlockStateSelectionListConfig extends ConfigListConfig<BlockStateSe
 	/** 标签被重新绑定（换世界、单人 /reload、多人服务端重发 tags）后并集要重算 */
 	@Override public void onClientTagsUpdated() {
 		needUpdate = true;
+		onValueChanged();
 	}
 	
 	@Override public void onValueChanged() {

@@ -18,7 +18,7 @@ public class ModMenu implements ModMenuApi {
             GuiBase gui = LPCTools.page.get();
             gui.setParent(screen);
             if(playClickSoundFromModMenu.getAsBoolean() && !modMenuPlayClickSound.getAsBoolean())
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f, 1.0f));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
             return gui;
         };
     }

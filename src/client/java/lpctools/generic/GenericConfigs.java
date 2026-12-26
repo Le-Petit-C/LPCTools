@@ -5,6 +5,7 @@ import fi.dy.masa.malilib.hotkeys.KeybindSettings;
 import lpctools.lpcfymasaapi.LPCConfigList;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ArrayOptionListConfig;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigOpenGuiConfig;
+import lpctools.lpcfymasaapi.configButtons.transferredConfigs.DoubleConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.HotkeyConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.*;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
@@ -43,6 +44,11 @@ public class GenericConfigs {
     public static final BlockListConfig extraSpawnBlocks = addBlockListConfig("extraSpawnBlocks", defaultExtraSpawnBlocks, runSpawnConditionChanged);
     public static final BlockListConfig extraNoSpawnBlocks = addBlockListConfig("extraNoSpawnBlocks", defaultExtraNoSpawnBlocks, runSpawnConditionChanged);
     public static final Vector3dConfig hitBoxRequirement = addConfigEx(list->new Vector3dConfig(list, "hitBoxRequirement", new Vec3(Zombie.DEFAULT_BB_WIDTH, Zombie.DEFAULT_BB_HEIGHT, Zombie.DEFAULT_BB_WIDTH), GenericConfigs::hitBoxCallback));
+
+    // 这玩意缩进不正常，也许需要一次重构解决
+    public static final ShadowConfigListConfig.ShadowConfigListTemplate spawnConfigsShadowList = new ShadowConfigListConfig.ShadowConfigListTemplate(generic, "spawnConfigsShadowList");
+    static { spawnConfigsShadowList.addConfigs(spawnLightLevelLimit, liquidPlacesAsCanSpawn, extraSpawnBlocks, extraNoSpawnBlocks, hitBoxRequirement); }
+
     public static final BooleanConfig reachDistanceAlwaysUnlimited = addBooleanConfig("reachDistanceAlwaysUnlimited", false);
     public static final BooleanConfig playClickSoundFromModMenu = addBooleanConfig("playClickSoundFromModMenu", false);
     public static final HotkeyConfig horizontalScrollButton = addHotkeyConfig("horizontalScrollKey",
@@ -50,7 +56,7 @@ public class GenericConfigs {
     static {addConfig(SelectionScreenConfigs.selectionScreenConfigs);}
     @SuppressWarnings("unused")
     public static final ButtonConfig clearLPCToolsCache = addButtonConfig("clearLPCToolsCache", (b, m)->CachedSupplier.clearAllCache());
-    public static final IntegerConfig updateLimitPerFrame = addIntegerConfig("updateLimitPerFrame", 8192);
+    public static final DoubleConfig updateMillisLimitPerFrame = addDoubleConfig("updateMillisLimitPerFrame", 2, 0.5, 1000, UpdateTimer::notifyLimitConfigChanged);
     public static final UniqueIntegerConfig maxCommandLength = addConfigEx(l->new UniqueIntegerConfig(l, "maxCommandLength", 32767, 0, Integer.MAX_VALUE, null));
     public static final ArrayOptionListConfig<HasCommandMethod> hasCommandMethod = addArrayOptionListConfig("hasCommandMethod");
     static {
@@ -64,9 +70,7 @@ public class GenericConfigs {
     public static final BooleanConfig malilibConfigSwitcherParentLostFix = addBooleanConfig("malilibConfigSwitcherParentLostFix", false);
     static {listStack.pop();}
     
-    private static double hitBoxClamp(double x) {
-        return Math.clamp(x, 0, 16);
-    }
+    private static double hitBoxClamp(double x) { return Math.clamp(x, 0, 16); }
     private static void hitBoxCallback() {
         Vec3 pos = hitBoxRequirement.getPos();
         if(hitBoxClamp(pos.x()) != pos.x() || hitBoxClamp(pos.y()) != pos.y() || hitBoxClamp(pos.z()) != pos.z())

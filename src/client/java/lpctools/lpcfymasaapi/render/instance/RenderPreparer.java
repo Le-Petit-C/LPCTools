@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import lpctools.generic.UpdateTimer;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
@@ -21,8 +22,10 @@ class RenderPreparer {
 	void joinPrepare() {
 		if(prepareMarker != null) {
 			if(prepareMarker.complete(null)) {
-				prepareRunner.cancel(false);
-				runPrepare();
+				try (var _ = UpdateTimer.pushTimer()) {
+					prepareRunner.cancel(false);
+					runPrepare();
+				}
 			}
 			else prepareRunner.join();
 			prepareMarker = prepareRunner = null;
@@ -38,9 +41,7 @@ class RenderPreparer {
 		prepareRunner = CompletableFuture.runAsync(()->prepareAsyncThread(marker), Util.backgroundExecutor());
 	}
 
-	private void prepareAsyncThread(CompletableFuture<Void> marker) {
-		if(marker.complete(null)) runPrepare();
-	}
+	private void prepareAsyncThread(CompletableFuture<Void> marker) { if(marker.complete(null)) runPrepare(); }
 
 	private void runPrepare() {
 		Long2ObjectOpenHashMap<ShapeRefList> changes = this.changes;

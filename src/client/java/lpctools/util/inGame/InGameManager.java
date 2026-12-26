@@ -5,6 +5,7 @@ import lpctools.generic.GenericUtils;
 import lpctools.mixin.client.accessors.*;
 import lpctools.mixinData.MixinData;
 import lpctools.mixinData.MultiPlayerGameModeExtraData;
+import lpctools.util.DataUtils;
 import lpctools.util.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -16,6 +17,7 @@ import net.minecraft.core.*;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -35,6 +37,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -116,6 +120,8 @@ public class InGameManager {
 	public int getDestroyDelay() { return ((MultiPlayerGameModeAccessor)gameMode).getDestroyDelay(); }
 
 	public DimensionType dimensionType() { return level.dimensionType(); }
+	public int levelBottom() { return level.getMinY(); }
+	public int levelHeight() { return level.getHeight(); }
 	public @NotNull BlockState getBlockState(BlockPos pos) { return level.getBlockState(pos); }
 	public @Nullable BlockEntity getBlockEntity(BlockPos pos) { return level.getBlockEntity(pos); }
 	public @NotNull Block getBlock(BlockPos pos) { return level.getBlockState(pos).getBlock(); }
@@ -138,6 +144,8 @@ public class InGameManager {
 	public boolean isLoaded(int x, int z) { return level.getChunkSource().hasChunk(x, z); }
 	public boolean isLoaded(ChunkPos chunkPos) { return isLoaded(chunkPos.x(), chunkPos.z()); }
 	public boolean isLoadedIgnoreHeight(BlockPos pos) { return isLoaded(ChunkPos.containing(pos)); }
+	public Iterable<LevelChunk> loadedChunks() { return DataUtils.loadedChunks(level); }
+	public @Nullable LevelChunk getChunkNullable(int chunkX, int chunkZ) { return level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false); }
 
 	public ClientPacketListener getConnection() { return player.connection; }
 	public void send(final Packet<?> packet) { getConnection().send(packet); }
@@ -145,6 +153,7 @@ public class InGameManager {
 	public CommandDispatcher<SuggestionContext> getCommands() { return ((CommandBoxAccessor<SuggestionContext>)getConnection().commandSuggestions()).getDispatcher(); }
 	public void sendCommand(String command) { getConnection().sendCommand(command); }
 	public void sendChat(String message) { getConnection().sendChat(message); }
+	public <T> @Nullable Registry<T> getRegistry(ResourceKey<Registry<T>> key) { return player.connection.registryAccess().lookup(key).orElse(null); }
 
 	public void swapHandsAutoStyle() { InGameUtils.swapHandsAutoStyle(player, gameMode); }
 

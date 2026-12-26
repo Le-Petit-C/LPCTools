@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "lpctools.mixin.client",
+  "plugin": "lpctools.mixin.client.LPConditionalMixinConfigPlugin",
   "compatibilityLevel": "JAVA_21",
   "injectors": {
     "defaultRequire": 1
@@ -21,7 +22,7 @@
     "accessors.SpriteContentsAccessor",
     "accessors.TextFieldWidgetAccessor",
     "events.GuiMixin",
-    "events.MinecraftClientMixin",
+    "events.MinecraftMixin",
     "events.MixinWorldRenderer",
     "events.MouseHandlerMixin",
     "generic.MouseHorizontalMixin",
@@ -36,10 +37,12 @@
     "tweaks.enchantmentLevelFix.MixinTranslationStorage",
     "tweaks.happyGhastRidingTweak.ClientPlayerEntityMixin",
     "tweaks.noteBlockSign.ClientLevelMixin",
-    "tweaks.noteBlockSign.SoundEngineMixin"
+    "tweaks.noteBlockSign.SoundEngineMixin",
+    "tweaks.suffocationOverlay.LevelExtractorTweaksMixin"
   ],
   "mixins": [
     "accessors.AbstractBlockAccessor",
+    "accessors.BiomeAccessor",
     "accessors.CommandBoxAccessor",
     "accessors.ConfigStringListAccessor",
     "accessors.EntityAccessor",

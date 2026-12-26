@@ -3,9 +3,7 @@ package lpctools.util;
 import lpctools.mixinData.MixinData;
 import lpctools.util.inGame.InGameUtils;
 import net.minecraft.world.inventory.ContainerInput;
-import org.jetbrains.annotations.NotNull;
 
-import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.client.Minecraft;
@@ -14,15 +12,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class HandRestock {
-    public record SearchInSet(@NotNull Set<? extends Item> set) implements Predicate<ItemStack> {
-        @Override public boolean test(ItemStack stack){
-            return set.contains(stack.getItem());
-        }
-    }
     public static int getHotbarStartSlotIndex(Player player){
         return MixinData.getData(player.containerMenu).getHotbarStartIndexOrDefault();
     }

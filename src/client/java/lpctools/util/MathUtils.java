@@ -135,6 +135,23 @@ public class MathUtils {
 		return cycledClosestDistanceSquared(start.x, start.y, start.z, pos.getX(), pos.getY(), pos.getZ(), 1, 1, 1);
 	}
 
+	public static double cycledClosestDistanceSquared(double startX, double startY, int x, int y, int dx, int dy) {
+		return cycledClosestDistanceSquared(startX, x, dx)
+			+ cycledClosestDistanceSquared(startY, y, dy);
+	}
+
+	public static double cycledClosestDistanceSquared(double startX, double startY, int x, int y) {
+		return cycledClosestDistanceSquared(startX, x) + cycledClosestDistanceSquared(startY, y);
+	}
+
+	public static double cycledClosestDistanceSquared(Vector2d start, Vector2i pos, Vector2i expand) {
+		return cycledClosestDistanceSquared(start.x, start.y, pos.x, pos.y, expand.x, expand.y);
+	}
+
+	public static double cycledClosestDistanceToFullSquareSquared(Vector2d start, Vector2i pos) {
+		return cycledClosestDistanceSquared(start.x, start.y, pos.x, pos.y, 1, 1);
+	}
+
 	@Contract(pure = true)
 	public static Vector3i getSubChunkPos(BlockPos pos){
 		return new Vector3i(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
@@ -212,6 +229,8 @@ public class MathUtils {
 	@Contract(pure = true) public static float YRotOrDefault(float x, float y, float z, float def) { return x == 0 && z == 0 ? def : (float)Math.atan2(-x, z); }
 	@Contract("_,_,_,_,_,_->param6") public static <T extends Vector2d> T XYRotOrDef(double x, double y, double z, double xDef, double yDef, T res) { res.set(XRotOrDefault(x, y, z, xDef), YRotOrDefault(x, y, z, yDef)); return res; }
 	@Contract("_,_,_,_,_,_->param6") public static <T extends Vector2f> T XYRotOrDef(float x, float y, float z, float xDef, float yDef, T res) { res.set(XRotOrDefault(x, y, z, xDef), YRotOrDefault(x, y, z, yDef)); return res; }
+	@Contract("_,_,_->param3") public static <T extends Vector2d> T XYRotOrDef(Vector3dc vec, Vector2dc def, T res) { res.set(XRotOrDefault(vec.x(), vec.y(), vec.z(), def.x()), YRotOrDefault(vec.x(), vec.y(), vec.z(), def.y())); return res; }
+	@Contract("_,_,_->param3") public static <T extends Vector2f> T XYRotOrDef(Vector3fc vec, Vector2fc def, T res) { res.set(XRotOrDefault(vec.x(), vec.y(), vec.z(), def.x()), YRotOrDefault(vec.x(), vec.y(), vec.z(), def.y())); return res; }
 	@Contract("_,_,_->param3") public static <T extends Vector3d> T viewVecFromXYRot(double xRot, double yRot, T res) {
 		double yCos = Math.cos(yRot);
 		double ySin = Math.sin(yRot);
@@ -227,5 +246,10 @@ public class MathUtils {
 		float xSin = Mth.sin(xRot);
 		res.set(ySin * xCos, -xSin, yCos * xCos);
 		return res;
+	}
+
+	public static double atanh(double x) {
+		if (Math.abs(x) > 1) throw new IllegalArgumentException("atanh: input value out of bound [-1, 1]");
+		return 0.5 * Math.log((1 + x) / (1 - x));
 	}
 }
