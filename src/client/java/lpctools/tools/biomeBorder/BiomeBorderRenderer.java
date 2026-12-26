@@ -1,5 +1,6 @@
 package lpctools.tools.biomeBorder;
 
+import fi.dy.masa.minihud.mixin.world.IMixinBiomeManager;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -34,7 +35,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
@@ -221,12 +222,10 @@ public class BiomeBorderRenderer implements ToolUtils.ToolRunner, QuietAutoClose
 		if (!(InGameManager.get() instanceof InGameManager manager)) return;
 		if (!(manager.getRegistry(net.minecraft.core.registries.Registries.BIOME) instanceof Registry<Biome> biomeRegistry)) return;
 		if (!(biomeRegistry.getAny().orElse(null) instanceof Holder<Biome> defaultBiome)) return;
-		LevelChunk[] chunks = new LevelChunk[5];
-		chunks[0] = manager.getChunkNullable(chunkX, chunkZ);
-		chunks[1] = manager.getChunkNullable(chunkX - 1, chunkZ);
-		chunks[2] = manager.getChunkNullable(chunkX + 1, chunkZ);
-		chunks[3] = manager.getChunkNullable(chunkX, chunkZ - 1);
-		chunks[4] = manager.getChunkNullable(chunkX, chunkZ + 1);
+		LevelChunk[] chunks = new LevelChunk[9];
+		int i = 0;
+		for(int dz = -1; dz <= 1; ++dz) for(int dx = -1; dx <= 1; ++dx)
+			chunks[i++] = manager.getChunkNullable(chunkX + dx, chunkZ + dz);
 		for (var chunk : chunks) if (chunk == null) return;
 		SectionCombinedBiomeResolver biomes = new SectionCombinedBiomeResolver(defaultBiome);
 		for (var chunk : chunks) {
@@ -237,11 +236,11 @@ public class BiomeBorderRenderer implements ToolUtils.ToolRunner, QuietAutoClose
 				biomes.putSection(x, y++, z, section.getBiomes());
 		}
 		callback.callbackStatus = ChunkedTaskInstance.CallbackStatus.CONTINUE;
-		callback.task = ()-> loadChunk(this, biomes, getBiomeColorMap(biomeRegistry), chunkX, chunkZ, currentMinY(), currentTopY());
+		callback.task = ()-> loadChunk(this, new BiomeManager(biomes, ((IMixinBiomeManager)manager.level.getBiomeManager()).minihud_getSeed()), getBiomeColorMap(biomeRegistry), chunkX, chunkZ, currentMinY(), currentTopY());
 	}
 
 	private static Supplier<ChunkedTaskInstance.CallbackStatus>
-	loadChunk(BiomeBorderRenderer instance, BiomeResolver biomes, Object2IntMap<Identifier> colorMap, int chunkX, int chunkZ, int minY, int topY) {
+	loadChunk(BiomeBorderRenderer instance, BiomeManager biomes, Object2IntMap<Identifier> colorMap, int chunkX, int chunkZ, int minY, int topY) {
 		ArrayList<CubeSurfaceQuad> result = new ArrayList<>();
 		BlockPos.MutableBlockPos nearPosCache = new BlockPos.MutableBlockPos();
 		Function<BlockPos, @Nullable Identifier> biomeIdGetter = pos ->

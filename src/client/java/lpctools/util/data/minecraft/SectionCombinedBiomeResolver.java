@@ -25,14 +25,14 @@ public class SectionCombinedBiomeResolver implements BiomeResolver {
 		sectionMap.put(Packed.packSectionPos(sectionX, sectionY, sectionZ), sectionData);
 	}
 
-	@Override public @NonNull Holder<Biome> getBiome(int x, int y, int z) {
+	@Override public @NonNull Holder<Biome> getNoiseBiome(int quarterX, int quarterY, int quarterZ) {
 		PalettedContainerRO<Holder<Biome>> palettedBiome = sectionMap.get(
 			Packed.packSectionPos(
-				Packed.getSectionCoord(x),
-				Packed.getSectionCoord(y),
-				Packed.getSectionCoord(z)
+				Packed.getSectionCoord(quarterX << 2),
+				Packed.getSectionCoord(quarterY << 2),
+				Packed.getSectionCoord(quarterZ << 2)
 			)
 		);
-		return palettedBiome == null ? biomeOutOfRange : palettedBiome.get(x & 15, y & 15, z & 15);
+		return palettedBiome == null ? biomeOutOfRange : palettedBiome.get(quarterX & 3, quarterY & 3, quarterZ & 3);
 	}
 }
