@@ -5,7 +5,6 @@ import fi.dy.masa.malilib.hotkeys.IHotkey;
 import fi.dy.masa.malilib.util.InfoUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import lpctools.generic.UpdateCounter;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BooleanHotkeyThirdListConfig;
 import lpctools.lpcfymasaapi.interfaces.*;
 import lpctools.util.LPCMathHelper;
@@ -101,17 +100,13 @@ public class ToolUtils {
     public static <T, U extends Collection<T>, V> U recordCollection(U result, @Nullable V source, Function<? super V, ? extends Collection<? extends T>> mappingFunction){
         if(source != null) {
             var collection = mappingFunction.apply(source);
-            UpdateCounter.updated(collection.size() / 16);
             int sz = collection.size();
             result.addAll(collection);
         }
         return result;
     }
     public static <T, U, V extends Map<T, U>> V recordMap(V result, @Nullable Map<? extends T, ? extends U> source){
-        if(source != null) {
-            result.putAll(source);
-            UpdateCounter.updated(source.size() / 16);
-        }
+        if(source != null) result.putAll(source);
         return result;
     }
     
@@ -119,12 +114,10 @@ public class ToolUtils {
         if(collection2 == null) return collection1;
         if(collection1.size() >= collection2.size()) {
             collection1.addAll(collection2);
-            UpdateCounter.updated(collection2.size() / 16);
             return collection1;
         }
         else {
             collection2.addAll(collection1);
-            UpdateCounter.updated(collection1.size() / 16);
             return collection2;
         }
     }

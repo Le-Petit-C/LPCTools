@@ -5,12 +5,15 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigListOptionListConfigEx;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.RangeLimitConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.*;
+import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.BlockStateSelectionListConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigList;
+import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import lpctools.lpcfymasaapi.screen.BlockStateSelection;
 import lpctools.mixin.client.accessors.SpriteContentsAccessor;
 import lpctools.tools.ToolUtils;
 import lpctools.tools.ToolWithRunnerConfig;
 import lpctools.util.DataUtils;
+import lpctools.util.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -30,6 +33,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 //  暂时不知道如何修复
 public class SlightXRay{
     public static final ToolWithRunnerConfig<SlightXRayRunner> SXConfig = ToolUtils.configBuilder("SX").withToolRunner(SlightXRayRunner::new).build();
+    private static final ILPCValueChangeCallback resetDataCallback = SXConfig.runnerApplyCallback(SlightXRayRunner::resetData);
     static {listStack.push(SXConfig);}
     public static final ColoredBlockStateListConfig XRayBlocksConfig = addConfigEx(l->new ColoredBlockStateListConfig(l, "XRayBlocks"));
     public static final ConfigListOptionListConfigEx<DefaultColorMethod> defaultColorMethod = addConfigListOptionListConfigEx("defaultColorMethod", XRayBlocksConfig::updateDefaultColor);
@@ -46,6 +50,10 @@ public class SlightXRay{
     });
     public static final ColorConfig defaultColor = addColorConfig(byDefaultColor, "defaultColor", new Color4f(0.5f, 0.5f, 1.0f, 0.5f), XRayBlocksConfig::updateDefaultColor);
     public static final BooleanConfig useCullFace = addBooleanConfig("useCullFace", true, SXConfig.runnerApplyCallback(SlightXRayRunner::updateUseCullFace));
+    public static final BooleanConfig fluidsAsOccluder = addBooleanConfig("fluidsAsOccluder", false, resetDataCallback);
+    public static final BlockStateSelectionListConfig extraOccluderStates = addConfigEx(p -> new BlockStateSelectionListConfig(p, "extraOccluderStates", null, resetDataCallback));
+    public static final BlockStateSelectionListConfig extraTranslucentStates = addConfigEx(p -> new BlockStateSelectionListConfig(p, "extraTranslucentStates", null, resetDataCallback));
+    public static final BlockStateSelectionListConfig alwaysTrustStates = addConfigEx(p -> new BlockStateSelectionListConfig(p, "alwaysTrustStates", null, resetDataCallback));
     public static final RangeLimitConfig displayRange = addRangeLimitConfig();
     static {displayRange.setValueChangeCallback(SXConfig.runnerApplyCallback(SlightXRayRunner::updateRangeLimit));}
     static {listStack.pop();}
@@ -62,11 +70,6 @@ public class SlightXRay{
     private static boolean needRefreshXRayBlocks = true;
     
     public static void markNeedRefreshXRayBlocks(){ needRefreshXRayBlocks = true; }
-    
-    public static double atanh(double x) {
-        if (Math.abs(x) > 1) throw new IllegalArgumentException("atanh: input value out of bound [-1, 1]");
-        return 0.5 * Math.log((1 + x) / (1 - x));
-    }
 
     private static int getColorByTextureColor(BlockState state) {
         int alphaMask = defaultAlpha.getAsInt() << 24;
@@ -90,8 +93,8 @@ public class SlightXRay{
             int gi = Math.round(g / t);
             int bi = Math.round(b / t);
             float[] hsb = Color.RGBtoHSB(ri, gi, bi, new float[3]);
-            hsb[1] = (float) Math.tanh(atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
-            hsb[2] = (float) Math.tanh(atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[1] = (float) Math.tanh(MathUtils.atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[2] = (float) Math.tanh(MathUtils.atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
             return (Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0x00ffffff) | alphaMask;
         }
         catch (Exception e){return alphaMask;}
@@ -121,8 +124,8 @@ public class SlightXRay{
             int gi = Math.round(colorVal[1] / colorVal[3]);
             int bi = Math.round(colorVal[2] / colorVal[3]);
             float[] hsb = Color.RGBtoHSB(ri, gi, bi, new float[3]);
-            hsb[1] = (float) Math.tanh(atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
-            hsb[2] = (float) Math.tanh(atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[1] = (float) Math.tanh(MathUtils.atanh(hsb[1] * 2 - 1) + saturationDelta.getAsDouble()) * 0.5f + 0.5f;
+            hsb[2] = (float) Math.tanh(MathUtils.atanh(hsb[2] * 2 - 1) + brightnessDelta.getAsDouble()) * 0.5f + 0.5f;
             return (Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0x00ffffff) | alphaMask;
         }
         catch (Exception e){return alphaMask;}

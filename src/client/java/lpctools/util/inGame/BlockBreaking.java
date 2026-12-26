@@ -1,6 +1,7 @@
 package lpctools.util.inGame;
 
 import lpctools.util.GameTime;
+import lpctools.util.data.minecraft.Vector3fEx;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,6 +51,13 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 		private final HashMap<BlockPos, BlockBreaking> breakingCache = new HashMap<>();
 		private final HashSet<BlockPos> posCache = new HashSet<>();
 		public interface BreakingScheduler extends QuietAutoCloseable { void scheduleBreak(BlockPos pos); }
+
+		public void clear() {
+			ArrayList<BlockBreaking> stored = new ArrayList<>(breakingCache.values());
+			stored.forEach(BlockBreaking::cancel);
+			breakingCache.clear();
+		}
+
 		public BreakingScheduler startUpdateBreakings() {
 			posCache.addAll(breakingCache.keySet());
 			return new BreakingScheduler() {
@@ -63,11 +71,7 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 				}
 			};
 		}
-		@Override public void close() {
-			ArrayList<BlockBreaking> stored = new ArrayList<>(breakingCache.values());
-			stored.forEach(BlockBreaking::cancel);
-			breakingCache.clear();
-		}
+		@Override public void close() { clear(); }
 	}
 
 	private BlockBreaking(BlockPos pos) {
@@ -77,13 +81,39 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 
 	public static boolean progressedLastTick() { return runner.lastProgressTick + 1 >= GameTime.getClientTickCount(); }
 
+	/**
+	 * 用于检测转向是否会打断正在执行的挖掘操作，并尝试给出一个不会打断挖掘操作的替代方向。
+	 */
+	public interface BreakingTester {
+
+		/**
+		 * 检测当前的转向是否会打断正在执行的挖掘操作，并尝试寻找一个不会打断挖掘操作的方向。
+		 *
+		 * <p>返回值约定：
+		 * <ul>
+		 *     <li>返回 {@code true}：转向会打断正在执行的挖掘操作，但找到了一个不会打断挖掘操作的方向，并将其写入 {@code resVec}；</li>
+		 *     <li>返回 {@code false}：转向不会打断正在执行的挖掘操作，或者转向会打断挖掘操作但找不到不会打断挖掘操作的方向。</li>
+		 * </ul>
+		 *
+		 * @param resVec 用于接收找到的合适方向；仅在返回 {@code true} 时内容有效，返回 {@code false} 时调用方不应读取
+		 * @return 找到不会打断挖掘操作的合适方向时返回 {@code true}，否则返回 {@code false}
+		 */
+		boolean testBreakingDirection(Vector3fEx resVec);
+	}
+
+	/**
+	 * 创建一个用于检测转向是否会打断正在执行的挖掘操作的 {@link BreakingTester}。
+	 *
+	 * @return 新的 {@link BreakingTester} 实例
+	 */
+	public static BreakingTester createBreakingTester(InGameManager manager) { return runner.createBreakingTester(manager); }
+
 	private static final BlockBreakRunner runner = new BlockBreakRunner();
 
 	static class BlockBreakRunner extends BlockOperationRunner<BlockBreaking, StatusCalculator, BlockBreakBypassMethod> {
 		long lastProgressTick;
 
 		BlockBreakRunner() { super(blockBreakBypass); }
-
 		@Override protected boolean prepare(TickOperationBasicData<StatusCalculator> data) {
 			return !data.manager().gameModeExtraData().continueBreakUpdatedThisTick();
 		}
@@ -119,7 +149,7 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 				if (data.bypassCalculator().getTargetDirection(pos, data.vec3fCache()))
 					data.rotSet().setIfCloser(data.vec3fCache());
 				Direction direction = data.bypassCalculator().getHitDirection(pos);
-				if(direction == null) {
+				if(direction == null || !map.containsKey(pos)) {
 					data.manager().stopDestroyBlock();
 					breakState(pos, BreakState.WAITING);
 				}
@@ -137,6 +167,19 @@ public class BlockBreaking extends BasicBlockOperation<BlockBreaking, BlockBreak
 		private void breakState(Collection<BlockBreaking> breakings, BreakState state) {
 			if(breakings == null) return;
 			for(BlockBreaking breaking : breakings) breaking.setState(state);
+		}
+		private BreakingTester createBreakingTester(InGameManager manager) {
+			if (manager.isDestroying()) {
+				BlockPos destroyingPos = manager.getDestroyBlockPos();
+				if (map.containsKey(destroyingPos)) {
+					StatusCalculator calculator = createBypassCalculator(manager);
+					return v -> {
+						if (calculator.getHitDirection(destroyingPos) != null) return false;
+						else return calculator.getTargetDirection(destroyingPos, v);
+					};
+				}
+			}
+			return _ -> false;
 		}
 	}
 }

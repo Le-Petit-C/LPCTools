@@ -3,9 +3,9 @@ package lpctools.tools.canSpawnDisplay;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import lpctools.compact.derived.ShapeList;
-import lpctools.generic.GenericConfigs;
 import lpctools.generic.GenericRegistry;
 import lpctools.generic.GenericUtils;
+import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.tools.ToolUtils;
@@ -53,8 +53,7 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
     private final ArrayList<RunningTask> runningTasks = new ArrayList<>();
     private final ArrayList<DelayedTask> delayedTasks = new ArrayList<>();
     private final int runningTasksLimit = Runtime.getRuntime().availableProcessors();
-    
-    private int updateCounter = 0;
+
     private int renderColor;
     private IRenderMethod method;
     private ICSShapeRegister shapeRegister;
@@ -160,26 +159,25 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
     }
     
     @Override public void betweenFrames() {
-        updateCounter = GenericConfigs.updateLimitPerFrame.getAsInt() + Math.min(updateCounter, 0);
         
         DataUtils.executeWithRenderCenterPos(this::clearDataOutOfRange, Minecraft.getInstance().options.renderDistance().get() * 2);
         
         LongOpenHashSet completedTasks = null;
-        if(updateCounter <= 0) return;
-        for(var task : runningTasks) {
-            if(task.task.isDone()){
-                var res = task.task.join();
-                long packedChunkPos = res.packedChunkPos;
-                var shapes = canSpawnPoses.computeIfAbsent(packedChunkPos, _ ->new HashMap<>());
-                updateCounter -= shapes.size();
-                shapes.values().forEach(QuietAutoCloseable::closeIfNotNull);
-                shapes.clear();
-                for(var pos : res.result) shapes.put(pos, range.testPos(pos) ? shapeRegister.registerShape(pos, renderColor) : null);
-                updateCounter -= shapes.size();
-                if(completedTasks == null) completedTasks = new LongOpenHashSet();
-                completedTasks.add(packedChunkPos);
+        try (var timer = UpdateTimer.pushTimer()) {
+            if(timer.isTired()) return;
+            for(var task : runningTasks) {
+                if(task.task.isDone()){
+                    var res = task.task.join();
+                    long packedChunkPos = res.packedChunkPos;
+                    var shapes = canSpawnPoses.computeIfAbsent(packedChunkPos, _ ->new HashMap<>());
+                    shapes.values().forEach(QuietAutoCloseable::closeIfNotNull);
+                    shapes.clear();
+                    for(var pos : res.result) shapes.put(pos, range.testPos(pos) ? shapeRegister.registerShape(pos, renderColor) : null);
+                    if(completedTasks == null) completedTasks = new LongOpenHashSet();
+                    completedTasks.add(packedChunkPos);
+                }
+                if(timer.isTired()) break;
             }
-            if(updateCounter <= 0) break;
         }
         if(completedTasks != null){
             LongOpenHashSet finalCompletedTasks = completedTasks;
@@ -188,7 +186,6 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
         
         DataUtils.executeWithCameraCenterPos(this::scheduleDelayedTasksToRunningTasks);
         
-        // if(updateCounter <= 0) return;
     }
     
     void scheduleDelayedTasksToRunningTasks(double chunkedX, double chunkedZ) {

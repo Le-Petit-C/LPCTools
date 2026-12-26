@@ -46,7 +46,7 @@
 | FakeFill | 找出完全封闭的非固体连通块并填成固体方块，消除反矿透空气区带来的不可见面 |
 | Auto Grindstone | 擦除不需要的附魔，可限定附魔表与等级上限 |
 | Spawn Proofer | 用指定方块覆盖可生成点，关闭刷怪 |
-| Can Spawn Display | 以 MiniHUD 风格显示可刷怪位置 |
+| Spawn Information | 以 MiniHUD 风格显示可刷怪位置 |
 | Break Restriction | 限制自身挖掘范围与方块白/黑名单 |
 | Tiling Tool | 按选区方块平铺一片区域 |
 | Furnace Maintainer | 维护熔炉组，清理炉内阻塞物 |
@@ -90,7 +90,7 @@ src/client/java/lpctools/
 ├── script/        可视化脚本系统
 ├── generic/       通用基础设施
 │   ├── ChunkedTaskInstance   按区块的任务调度器：分帧预算、就近优先、取消语义
-│   └── UpdateCounter         每帧更新预算（盈余不结转，欠债结转）
+│   └── UpdateTimer           每帧更新时间预算（毫秒；盈余不结转，欠债结转）
 ├── lpcfymasaapi/  基于 Malilib 的配置界面与注册框架
 └── util/          工具类与数据结构
 ```

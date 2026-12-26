@@ -19,6 +19,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2d;
@@ -38,11 +39,20 @@ public class AlgorithmUtils {
     public static final ToDoubleBiFunction<Vec3, BlockPos> toEuclideanClosestBoundsComparator =
         (center, pos) -> MathUtils.cycledClosestDistanceSquared(center.x, center.y, center.z, pos.getX(), pos.getY(), pos.getZ(), 1, 1, 1);
     //遍历长方体形状内的方块坐标
-    public static Iterable<BlockPos> iterateInBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ){
-        return new InBoxIterable(minX, minY, minZ, maxX, maxY, maxZ);
+    @Contract(pure = true)
+    public static Iterable<BlockPos> iterateInBox(int x1, int y1, int z1, int x2, int y2, int z2){
+        return new InBoxIterable(
+            Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2),
+            Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2)
+        );
     }
-    public static Iterable<BlockPos> iterateInBox(BlockPos minPos, BlockPos maxPos){
-        return new InBoxIterable(minPos.getX(), minPos.getY(), minPos.getZ(), maxPos.getX(), maxPos.getY(), maxPos.getZ());
+    @Contract(pure = true)
+    public static Iterable<BlockPos> iterateInBox(BlockPos pos1, BlockPos pos2){
+        return iterateInBox(pos1.getX(), pos1.getY(), pos1.getZ(), pos2.getX(), pos2.getY(), pos2.getZ());
+    }
+    @Contract(pure = true)
+    public static Iterable<Vector2i> iterateInSquare(int minX, int minY, int maxX, int maxY){
+        return new InSquareIterable(minX, minY, maxX, maxY);
     }
     public static Iterable<BlockPos> iterateInBoxIntersected(double x1, double y1, double z1, double x2, double y2, double z2){
         return new InBoxIterable(
@@ -198,6 +208,25 @@ public class AlgorithmUtils {
                             mutable.setY(minY);
                             mutable.setZ(mutable.getZ() + 1);
                         }
+                    }
+                    return mutable;
+                }
+            };
+        }
+    }
+
+    public record InSquareIterable(int minX, int minY, int maxX, int maxY) implements Iterable<Vector2i>{
+        @Override public @NotNull Iterator<Vector2i> iterator() {
+            return new Iterator<>() {
+                private final Vector2i mutable = new Vector2i(maxX, minY - 1);
+                @Override public boolean hasNext() {
+                    return mutable.y < maxY || mutable.x < maxX;
+                }
+                @Override public Vector2i next() {
+                    ++mutable.x;
+                    if(mutable.x > maxX){
+                        mutable.x = minX;
+                        ++mutable.y;
                     }
                     return mutable;
                 }

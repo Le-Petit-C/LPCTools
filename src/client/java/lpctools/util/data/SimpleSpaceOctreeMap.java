@@ -112,7 +112,6 @@ public class SimpleSpaceOctreeMap<T> extends AbstractMap<Vector3i, T> {
 		return computeIfAbsent(key, (x, y, z)->mappingFunction.apply(new Vector3i(x, y, z)));
 	}
 
-	public interface SpaceEntryConsumer<T> { void acceptSpaceEntry(int x, int y, int z, T value); }
 	public interface SpaceEntryTranslator<T, U> { U translateSpaceEntry(int x, int y, int z, T value); }
 	public interface SpaceValueGenerator<T> { T generateSpaceValue(int x, int y, int z); }
 	public void forEach(SpaceEntryConsumer<T> action) { root.forEach(action); }

@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.ints.*;
 import it.unimi.dsi.fastutil.longs.*;
 import lpctools.compact.derived.ShapeList;
 import lpctools.generic.ChunkedTaskInstance;
-import lpctools.generic.UpdateCounter;
+import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.Quad;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
@@ -32,7 +32,7 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     private final Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<MutableInt>> markedPoses = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<IntOpenHashSet> renderingPoses = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<IntOpenHashSet> posesNeedToUpdateRender = new Long2ObjectOpenHashMap<>();
-    private Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<ShapeReference[]>> posQuads = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<ShapeReference[]>> posQuads = new Long2ObjectOpenHashMap<>();
     
     private ShapeRegister<Quad> shapeRegister = Quad.register(true);
     
@@ -73,8 +73,16 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
 
     public void clearData() {
         taskInstance.clearTasks();
-        new ShapeClearTask(posQuads);
-        posQuads = new Long2ObjectOpenHashMap<>();
+        for(var quadSet : posQuads.values()) {
+            UpdateTimer.scheduleCostiveCloseable(
+                () -> {
+                    for(var quads : quadSet.values())
+                        for(var ref : quads)
+                            if(ref != null) ref.close();
+                }
+            );
+        }
+        posQuads.clear();
         posesNeedToUpdateRender.clear();
         renderingPoses.clear();
         markedPoses.clear();
@@ -151,7 +159,6 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     
     // 更新某pos的渲染面状态
     private void updatePosRender(long packedBlockPos){
-        UpdateCounter.updated();
         int x = BlockPos.getX(packedBlockPos);
         int y = BlockPos.getY(packedBlockPos);
         int z = BlockPos.getZ(packedBlockPos);
@@ -217,35 +224,33 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     }
     
     void clearQuads(Iterable<ShapeReference[]> quadSet) {
-        for(var quads : quadSet){
-            for(var quad : quads) {
-                if (quad != null) {
-                    quad.close();
-                    UpdateCounter.updated();
-                }
-            }
+        try (var _ = UpdateTimer.pushTimer()){
+            for(var quads : quadSet) for(var quad : quads)
+                if (quad != null) quad.close();
         }
     }
     
     void updatePosesNeedToUpdate(double chunkedCamX, double chunkedCamZ) {
-        if(UpdateCounter.isTired()) return;
-        if(!posesNeedToUpdateRender.isEmpty()) {
-            LongHeapPriorityQueue chunksNeedToUpdate = new LongHeapPriorityQueue(posesNeedToUpdateRender.keySet(),
-                LongComparator.comparingDouble(packedChunkPos->{
-                int x = Packed.unpackChunkPosX(packedChunkPos);
-                int z = Packed.unpackChunkPosZ(packedChunkPos);
-                return Mth.square(x - chunkedCamX) + Mth.square(z - chunkedCamZ);
-            }));
-            while(!chunksNeedToUpdate.isEmpty()){
-                long packedChunkPos = chunksNeedToUpdate.firstLong();
-                var chunkUpdates = posesNeedToUpdateRender.get(packedChunkPos);
-                var it = chunkUpdates.iterator();
-                while(it.hasNext()){
-                    updatePosRender(Packed.packBlockPosFromChunkLocal(packedChunkPos, it.nextInt()));
-                    it.remove();
-                    if(!UpdateCounter.updated()) return;
+        try(var timer = UpdateTimer.pushTimer()) {
+            if(timer.isTired()) return;
+            if(!posesNeedToUpdateRender.isEmpty()) {
+                LongHeapPriorityQueue chunksNeedToUpdate = new LongHeapPriorityQueue(posesNeedToUpdateRender.keySet(),
+                    LongComparator.comparingDouble(packedChunkPos->{
+                        int x = Packed.unpackChunkPosX(packedChunkPos);
+                        int z = Packed.unpackChunkPosZ(packedChunkPos);
+                        return Mth.square(x - chunkedCamX) + Mth.square(z - chunkedCamZ);
+                    }));
+                while(!chunksNeedToUpdate.isEmpty()){
+                    long packedChunkPos = chunksNeedToUpdate.firstLong();
+                    var chunkUpdates = posesNeedToUpdateRender.get(packedChunkPos);
+                    var it = chunkUpdates.iterator();
+                    while(it.hasNext()){
+                        updatePosRender(Packed.packBlockPosFromChunkLocal(packedChunkPos, it.nextInt()));
+                        it.remove();
+                        if(timer.isTired()) return;
+                    }
+                    posesNeedToUpdateRender.remove(chunksNeedToUpdate.dequeueLong());
                 }
-                posesNeedToUpdateRender.remove(chunksNeedToUpdate.dequeueLong());
             }
         }
     }
@@ -260,23 +265,6 @@ public class BlockOuterEdgeHighlightInstance implements AutoCloseable, ClientLev
     void registerAll(boolean b){
         Registries.AFTER_CLIENT_LEVEL_CHANGE.register(this, b);
         Registries.BETWEEN_RENDER_FRAMES.register(this, b);
-    }
-
-    private record ShapeClearTask(Long2ObjectOpenHashMap<Int2ObjectOpenHashMap<ShapeReference[]>> posQuads) implements Registries.BetweenRenderFrames {
-        ShapeClearTask { Registries.BETWEEN_RENDER_FRAMES.register(this); }
-
-        @Override public void betweenFrames() {
-            while (!UpdateCounter.isTired() && !posQuads.isEmpty()) {
-                var it = posQuads.long2ObjectEntrySet().iterator();
-                var quadSet = it.next().getValue();
-                it.remove();
-                for(var quads : quadSet.values())
-                    for(var ref : quads)
-                        if(ref != null) ref.close();
-                UpdateCounter.updated(quadSet.size() * 6);
-            }
-            if(posQuads.isEmpty()) Registries.BETWEEN_RENDER_FRAMES.unregister(this);
-        }
     }
     
     private ChunkedTaskInstance.CallbackStatus resetChunk(long packedChunkPos, TaskResult res) {
