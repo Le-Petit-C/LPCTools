@@ -38,7 +38,7 @@
     "tweaks.happyGhastRidingTweak.ClientPlayerEntityMixin",
     "tweaks.noteBlockSign.ClientLevelMixin",
     "tweaks.noteBlockSign.SoundEngineMixin",
-    "tweaks.suffocationOverlay.LevelExtractorTweaksMixin"
+    "tweaks.suffocationOverlay.ScreenEffectRendererTweaksMixin"
   ],
   "mixins": [
     "accessors.AbstractBlockAccessor",
