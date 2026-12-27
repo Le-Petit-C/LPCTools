@@ -85,6 +85,8 @@
 	"lpctools.configs.generic.clearLPCToolsCache.title": "清理",
 	"lpctools.configs.generic.updateMillisLimitPerFrame.name": "每影格最大更新耗時（毫秒）",
 	"lpctools.configs.generic.updateMillisLimitPerFrame.comment": "主執行緒每影格可用於延遲工作（分塊任務、渲染準備、形狀清理等）的最長時間（毫秒），用於防止延遲\n數值越大更新越快，但越容易卡頓",
+	"lpctools.configs.generic.estimatedUploadBandwidthGBps.name": "預估 VRAM 上傳頻寬（GB/s）",
+	"lpctools.configs.generic.estimatedUploadBandwidthGBps.comment": "估算頂點／索引緩衝從記憶體上傳到 VRAM 耗時所用的單向頻寬（GB/s）\n每次 LPCTools 內渲染上傳的估算傳輸耗時都會從每影格更新預算中扣除，用於平衡任務負載與影格率",
 	"lpctools.configs.generic.zFightBias.name": "Z-Fighting 偏移",
 	"lpctools.configs.generic.zFightBias.comment": "用於緩解深度衝突（Z-fighting）的深度偏移量\n數值過小時，深度衝突可能仍然明顯\n數值過大時，可能導致渲染物體的前後深度關係出現錯誤\n請根據需要適當調整\n詳細機制：\n 當 LPCTools 的內部渲染檢測到啟用了深度緩衝區時，會對目前的 projectionMatrix 進行微調：\n PV.m23 -= zFightBias",
 	"lpctools.configs.generic.maxCommandLength.name": "最大指令長度",

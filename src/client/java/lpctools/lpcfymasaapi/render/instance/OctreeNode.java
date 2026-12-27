@@ -1,6 +1,5 @@
 package lpctools.lpcfymasaapi.render.instance;
 
-import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.world.phys.Vec3;
@@ -26,10 +25,10 @@ abstract class OctreeNode implements QuietAutoCloseable {
 	protected abstract boolean hasRunningTask();
 	protected abstract void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer);
 	// prepareUpdate 不一定会在主线程被调用，但是保证被调用时 startPrepare & render 不会在被调用
-	// 进行一些准备后返回一个 Supplier<Runnable>
+	// 进行一些准备后返回一个 Supplier<EncoderTask>
 	// supplier.get() 在异步线程中被调用，可以异步准备数据
-	// 最后得到的 runnable 会被在主线程中调用进行收尾
-	public abstract Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify);
+	// 最后得到的任务会在主线程中被调用进行收尾，并返回它上传的字节数
+	public abstract Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify);
 
 	// 该节点（及其子树）的顶点所相对的基点；render 时每个根节点按自己的基点重写一次 DynamicTransforms
 	Vec3 basePoint() { return basePoint; }

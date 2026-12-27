@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import lpctools.generic.GenericConfigs;
 import lpctools.generic.UpdateTimer;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
@@ -26,7 +27,6 @@ import org.joml.Vector4f;
 import java.util.ArrayList;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Consumer;
 
 import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
@@ -100,13 +100,26 @@ public class RenderInstance implements QuietAutoCloseable {
 		}
 	}
 
-	/** 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用 */
+	/**
+	 * 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用
+	 *
+	 * <p>每个任务通过 {@link EncoderTask#run} 返回自己经 {@code writeToBuffer} 上传的字节数，按 {@link GenericConfigs#estimatedUploadBandwidthGBps}
+	 * 折算成理论传输时间，再用 {@link UpdateTimer#costExtraNanos} 从本次的更新预算里扣除。
+	 * 这只是估算：假设链路单向有效带宽恒定为配置值（默认由本机 PCIe 规格推算），不考虑驱动开销、Vulkan 暂存缓冲、命令录制延迟，
+	 * 也不代表实际 PCIe 吞吐（GL 下 glBufferSubData 立即调用，Vulkan 下真正的拷贝在提交后才执行）。</p>
+	 */
 	public void flushEncoderTasks(CommandEncoder encoder) {
+		double uploadBandwidthGBps = GenericConfigs.estimatedUploadBandwidthGBps.getDoubleValue();
 		try (var timer = UpdateTimer.pushTimer()) {
 			while (!timer.isTired()) {
-				Consumer<CommandEncoder> task = pendingEncoderTasks.poll();
+				EncoderTask task = pendingEncoderTasks.poll();
 				if(task == null) break;
-				task.accept(encoder);
+				long bytes = task.run(encoder);
+				if(bytes > 0) {
+					// GB/s 换算成 byte/ns 后数值相同，因此传输耗时(ns) = 字节数 / 假定带宽
+					long nanos = (long) Math.ceil(bytes / uploadBandwidthGBps);
+					timer.costExtraNanos(nanos);
+				}
 			}
 		}
 	}
@@ -163,8 +176,8 @@ public class RenderInstance implements QuietAutoCloseable {
 	static {GlobalRenderPreparer.init();}
 
 	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
-	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
-	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
+	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 EncoderTask 塞进来，render 时在主线程统一执行。
+	private final Queue<EncoderTask> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
 	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
 	private final ArrayList<OctreeNode> sortedRoots = new ArrayList<>();
 	// 每个根节点的 DynamicTransforms 都要单独写一份；unitColor/identityMatrix 不会被修改，
@@ -178,7 +191,7 @@ public class RenderInstance implements QuietAutoCloseable {
 		renderOption.timing().register(this, true);
 	}
 
-	void enqueueEncoderTask(Consumer<CommandEncoder> task) { pendingEncoderTasks.add(task); }
+	void enqueueEncoderTask(EncoderTask task) { pendingEncoderTasks.add(task); }
 
 	int sizePerVertex() { return emptyBytes.length; }
 	byte[] emptyBytes() { return emptyBytes; }

@@ -10,7 +10,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Consumer;
 
 public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Registries.BetweenRenderFrames {
 	public static void init() {}
@@ -66,13 +65,13 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 
 	private interface CompletedAsyncTask {
 		RenderInstance instance();
-		Consumer<CommandEncoder> task();
+		EncoderTask task();
 	}
 
-	private record NormallyCompletedAsyncTask(RenderInstance instance, Consumer<CommandEncoder> task) implements CompletedAsyncTask {}
+	private record NormallyCompletedAsyncTask(RenderInstance instance, EncoderTask task) implements CompletedAsyncTask {}
 	private record ExceptionallyCompletedAsyncTask(RuntimeException t) implements CompletedAsyncTask {
 		ExceptionallyCompletedAsyncTask(Throwable t) { this(t instanceof RuntimeException re ? re : new CompletionException(t)); }
 		@Override public RenderInstance instance() { throw t; }
-		@Override public Consumer<CommandEncoder> task() { throw t; }
+		@Override public EncoderTask task() { throw t; }
 	}
 }

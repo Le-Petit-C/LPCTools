@@ -66,7 +66,7 @@ class OctreeBranch extends OctreeNode {
 		IntArrays.quickSort(renderOrder, 0, renderNodeCount, IntComparator.comparingDouble(i -> -subNodes[i].distanceSquaredCache));
 	}
 
-	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify) {
+	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify) {
 		if (suppressStructModify) throw new IllegalArgumentException();
 		thisHasRunningTask = true;
 		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
@@ -113,23 +113,24 @@ class OctreeBranch extends OctreeNode {
 
 	int subNodeIndex(Vec3 pos) { return subNodeIndex(pos.x, pos.y, pos.z); }
 
-	private Consumer<CommandEncoder> merge(Vec3 cameraPos) {
+	private EncoderTask merge(Vec3 cameraPos) {
 		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
 		OctreeLeaf newLeaf = new OctreeLeaf(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 		ShapeRefList list = new ShapeRefList();
 		ArrayList<QuietAutoCloseable> closeActions = new ArrayList<>();
 		pourOutShapes(list::add, closeActions::add);
 		newLeaf.prepare(cameraPos, list, 0, list.size(), (_, _) -> {}, true);
-		Consumer<CommandEncoder> leafComplete = newLeaf.prepareUpdate(cameraPos, true).get();
+		EncoderTask leafComplete = newLeaf.prepareUpdate(cameraPos, true).get();
 		return encoder -> completeMerge(encoder, newLeaf, leafComplete, closeActions);
 	}
 
-	private void completeMerge(CommandEncoder encoder, OctreeLeaf newLeaf, Consumer<CommandEncoder> leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
+	private long completeMerge(CommandEncoder encoder, OctreeLeaf newLeaf, EncoderTask leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
 		thisRef.setNode(newLeaf);
 		pourOutShapes(renderInstance::shapeRefChanged, _ -> {});
 		for (QuietAutoCloseable o : closeActions) o.close();
-		leafComplete.accept(encoder);
+		long uploadedBytes = leafComplete.run(encoder);
 		thisRef.notifyChanged();
+		return uploadedBytes;
 	}
 
 	private OctreeLeaf allocateLeaf(int i) {

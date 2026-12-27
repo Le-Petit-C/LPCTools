@@ -74,8 +74,11 @@ class RenderPreparer {
 	record RootNodeRef(RenderInstance instance, long key) implements OctreeNode.NodeRef {
 		@Override public void setNode(OctreeNode node) {
 			if (node == null) {
-				//noinspection resource
-				instance.enqueueEncoderTask(_ -> instance.renderOctrees.remove(key));
+				instance.enqueueEncoderTask(_ -> {
+					//noinspection resource
+					instance.renderOctrees.remove(key);
+					return 0;
+				});
 			}
 			else instance.renderOctrees.put(key, node);
 		}
