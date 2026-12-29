@@ -85,6 +85,7 @@ public class GenericUtils {
         return future;
     }
 
+    // TODO 接入 Minecraft “优先级任务池”，或(or和)添加额外优先级分级：renderPrepare > vertexRebuild > indexSort > toolAsyncTasks
     public static Executor getExecutor() { return Util.backgroundExecutor(); }
     public static CompletableFuture<Void> runAsync(Runnable runnable) {
         return asyncTest(CompletableFuture.runAsync(runnable, getExecutor()));

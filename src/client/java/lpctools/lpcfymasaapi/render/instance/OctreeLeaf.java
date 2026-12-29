@@ -35,7 +35,7 @@ class OctreeLeaf extends OctreeNode {
 
 	@Override protected int shapeCount() { return shapeCount; }
 
-	@Override public void prepare(Vec3 cameraPos, Frustum frustum, boolean visible
+	@Override public void prepare(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean visible
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
@@ -67,12 +67,12 @@ class OctreeLeaf extends OctreeNode {
 		}
 	}
 
-	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, Frustum frustum, boolean suppressStructModify) {
+	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean suppressStructModify) {
 		hasRunningTask = true;
 		thisRef.notifyChanged();
 		ShapeRefList thenToChange = this.thenToChange;
 		this.thenToChange = new ShapeRefList();
-		return ()->updateAsync(cameraPos, frustum, thenToChange, suppressStructModify);
+		return ()->updateAsync(cameraPos, moveSpeed, frustum, thenToChange, suppressStructModify);
 	}
 
 	@Override protected void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer) {
@@ -248,14 +248,14 @@ class OctreeLeaf extends OctreeNode {
 		ref.startVertexIndex = -1;
 	}
 
-	EncoderTask updateAsync(Vec3 cameraPos, Frustum frustum, ShapeRefList thenToChange, boolean suppressStructModify) {
+	EncoderTask updateAsync(Vec3 cameraPos, double moveSpeed, Frustum frustum, ShapeRefList thenToChange, boolean suppressStructModify) {
 		for(ShapeRefImpl ref : thenToChange) {
 			if(ref.indexInList == -1) addShape(ref);
 			else removeShape(ref);
 		}
 		boolean needBreak;
 		if(!suppressStructModify && side != 1) {
-			int breakLimit = InstanceUtils.breakLimit(cameraPos, this);
+			int breakLimit = InstanceUtils.breakLimit(cameraPos, moveSpeed, this);
 			needBreak = shapeCount > breakLimit;
 		}
 		else needBreak = false;
@@ -272,8 +272,8 @@ class OctreeLeaf extends OctreeNode {
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
 			// 但是推迟几帧之后也会更新
 			// 此处抑制更新比较安全
-			newNode.prepare(cameraPos, frustum, toChange, 0, shapeCount,
-				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, frustum, true).get()), true);
+			newNode.prepare(cameraPos, moveSpeed, frustum, toChange, 0, shapeCount,
+				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, moveSpeed, frustum, true).get()), true);
 			return encoder->completeBreak(encoder, newNode, subUpdates);
 		}
 		else if(thenToChange.isEmpty()) return resort(cameraPos);

@@ -4,27 +4,33 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import lpctools.generic.RenderLimitParams;
 import lpctools.lpcfymasaapi.Registries;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Registries.BetweenRenderFrames {
+public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Registries.BetweenRenderFrames, ClientTickEvents.EndTick {
 	public static void init() {}
 
 	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
 		taskHeap.setLimit(Math.max(InstanceUtils.updateTaskLimit - submittedTaskCount, 1));
 		var cameraPos = lastCameraPos = context.camera().pos;
 		var frustum = lastFrustum = new Frustum(context.frustum());
+		double moveSpeed = this.moveSpeed;
 		fb = context.fb();
 		for(RenderTiming timing : RenderTiming.values()) {
 			for(RenderInstance instance : timing.runner())
-				instance.renderPrepare(cameraPos, frustum, taskHeap);
+				instance.renderPrepare(cameraPos, moveSpeed, frustum, taskHeap);
 		}
 	}
 
@@ -33,8 +39,9 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 			for(RenderInstance instance : timing.runner())
 				instance.joinPrepare();
 		}
+		double moveSpeed = this.moveSpeed;
 		taskHeap.pourOut((_, node) -> {
-			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, lastFrustum, false), Util.backgroundExecutor())
+			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, moveSpeed, lastFrustum, false), Util.backgroundExecutor())
 				.whenComplete(
 					(task, exception) -> {
 						if(exception == null) completedAsyncTasks.add(new NormallyCompletedAsyncTask(node.renderInstance, task));
@@ -56,6 +63,15 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 		}
 	}
 
+	@Override public void onEndTick(@NonNull Minecraft client) {
+		double factor = Math.exp(-RenderLimitParams.speedEaseFactor.getDoubleValue() / 20);
+		LocalPlayer player = Minecraft.getInstance().player;
+		double newSpeed;
+		if(player == null) newSpeed = 0;
+		else newSpeed = Math.sqrt(player.position().distanceToSqr(player.xOld, player.yOld, player.zOld)) * (20.0 / 16);
+		moveSpeed = Math.min(RenderLimitParams.speedCap.getDoubleValue(), moveSpeed * factor + (1 - factor) * newSpeed);
+	}
+
 	void render(@Nullable RenderPass pass, RenderInstance instance) {
 		if(fb == null) return;
 		instance.render(pass, lastCameraPos, fb);
@@ -69,10 +85,12 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 	private Frustum lastFrustum = null;
 	private RenderTarget fb = null;
 	private int submittedTaskCount = 0;
+	private double moveSpeed = 0;
 
 	private GlobalRenderPreparer() {
 		Registries.PRE_MAIN.register(this);
 		Registries.BETWEEN_RENDER_FRAMES.register(this);
+		Registries.END_CLIENT_TICK.register(this);
 	}
 
 	private interface CompletedAsyncTask {
