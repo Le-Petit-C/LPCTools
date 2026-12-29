@@ -9,6 +9,7 @@ import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.Vector3dEx;
 import lpctools.util.javaex.QuietAutoCloseable;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
@@ -34,7 +35,7 @@ class OctreeLeaf extends OctreeNode {
 
 	@Override protected int shapeCount() { return shapeCount; }
 
-	@Override public void prepare(Vec3 cameraPos
+	@Override public void prepare(Vec3 cameraPos, Frustum frustum, boolean visible
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
@@ -66,12 +67,12 @@ class OctreeLeaf extends OctreeNode {
 		}
 	}
 
-	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify) {
+	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, Frustum frustum, boolean suppressStructModify) {
 		hasRunningTask = true;
 		thisRef.notifyChanged();
 		ShapeRefList thenToChange = this.thenToChange;
 		this.thenToChange = new ShapeRefList();
-		return ()->updateAsync(cameraPos, thenToChange, suppressStructModify);
+		return ()->updateAsync(cameraPos, frustum, thenToChange, suppressStructModify);
 	}
 
 	@Override protected void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer) {
@@ -247,7 +248,7 @@ class OctreeLeaf extends OctreeNode {
 		ref.startVertexIndex = -1;
 	}
 
-	EncoderTask updateAsync(Vec3 cameraPos, ShapeRefList thenToChange, boolean suppressStructModify) {
+	EncoderTask updateAsync(Vec3 cameraPos, Frustum frustum, ShapeRefList thenToChange, boolean suppressStructModify) {
 		for(ShapeRefImpl ref : thenToChange) {
 			if(ref.indexInList == -1) addShape(ref);
 			else removeShape(ref);
@@ -271,8 +272,8 @@ class OctreeLeaf extends OctreeNode {
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
 			// 但是推迟几帧之后也会更新
 			// 此处抑制更新比较安全
-			newNode.prepare(cameraPos, toChange, 0, shapeCount,
-				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, true).get()), true);
+			newNode.prepare(cameraPos, frustum, toChange, 0, shapeCount,
+				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, frustum, true).get()), true);
 			return encoder->completeBreak(encoder, newNode, subUpdates);
 		}
 		else if(thenToChange.isEmpty()) return resort(cameraPos);

@@ -2,6 +2,8 @@ package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
 import lpctools.util.javaex.QuietAutoCloseable;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -15,20 +17,27 @@ abstract class OctreeNode implements QuietAutoCloseable {
 	protected final NodeRef thisRef;
 	protected final Vec3 basePoint;
 	protected final int startX, startY, startZ, side;
+	public final AABB box;
 	double distanceSquaredCache;
 
-	protected abstract int shapeCount();
-	public abstract void prepare(Vec3 cameraPos
+	public boolean isVisible(Frustum frustum) { return frustum.isVisible(box); }
+	public void prepare(Vec3 cameraPos, Frustum frustum
+		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
+		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
+		prepare(cameraPos, frustum, isVisible(frustum), toChange, changeStartIndex, changeEndIndex, taskHeap, suppressStructModify);
+	}
+	public abstract void prepare(Vec3 cameraPos, Frustum frustum, boolean visible
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify);
 	public abstract void render(RenderPass renderPass, Vec3 cameraPos);
+	protected abstract int shapeCount();
 	protected abstract boolean hasRunningTask();
 	protected abstract void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer);
 	// prepareUpdate 不一定会在主线程被调用，但是保证被调用时 startPrepare & render 不会在被调用
 	// 进行一些准备后返回一个 Supplier<EncoderTask>
 	// supplier.get() 在异步线程中被调用，可以异步准备数据
 	// 最后得到的任务会在主线程中被调用进行收尾，并返回它上传的字节数
-	public abstract Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify);
+	public abstract Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, Frustum frustum, boolean suppressStructModify);
 
 	// 该节点（及其子树）的顶点所相对的基点；render 时每个根节点按自己的基点重写一次 DynamicTransforms
 	Vec3 basePoint() { return basePoint; }
@@ -57,5 +66,6 @@ abstract class OctreeNode implements QuietAutoCloseable {
 		this.startY = startY;
 		this.startZ = startZ;
 		this.side = side;
+		this.box = new AABB(startX, startY, startZ, startX + side, startY + side, startZ + side);
 	}
 }
