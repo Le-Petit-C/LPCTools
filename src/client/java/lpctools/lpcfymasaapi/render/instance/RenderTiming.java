@@ -1,11 +1,10 @@
-package lpctools.lpcfymasaapi.render.translucentShapes;
+package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.UnregistrableRegistry;
 import lpctools.lpcfymasaapi.UnregistrableRegistryBase;
 import lpctools.lpcfymasaapi.interfaces.IUnregistrableRegistryBase;
-import lpctools.lpcfymasaapi.render.instance.RenderInstance;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTranslucentRenderContext;
 import org.jetbrains.annotations.Nullable;
@@ -36,5 +35,5 @@ public enum RenderTiming implements IUnregistrableRegistryBase<Iterable<RenderIn
 	@Override public boolean register(RenderInstance instance, boolean register) { return registry.register(instance, register); }
 	@Override public boolean isEmpty() { return registry.isEmpty(); }
 	@Override public Iterable<RenderInstance> runner() { return registry.runner(); }
-	private void forEachRender(@Nullable RenderPass pass) { runner().forEach(instance->instance.render(pass)); }
+	private void forEachRender(@Nullable RenderPass pass) { runner().forEach(instance->GlobalRenderPreparer.instance.render(pass, instance)); }
 }

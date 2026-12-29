@@ -1,22 +1,23 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.google.common.collect.ImmutableSet;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import lpctools.generic.GenericConfigs;
 import lpctools.generic.UpdateTimer;
-import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderOption;
-import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
 import lpctools.lpcfymasaapi.render.translucentShapes.Shape;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.util.RenderUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -26,7 +27,6 @@ import org.joml.Vector4f;
 import java.util.ArrayList;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Consumer;
 
 import static lpctools.lpcfymasaapi.render.instance.InstanceUtils.*;
 
@@ -67,52 +67,54 @@ public class RenderInstance implements QuietAutoCloseable {
 	 * （{@code LevelRenderPassRenderContext#renderPass()}）；此时必须直接画进它，不能再自己
 	 * {@code createRenderPass}，否则 {@code FrontendCommandEncoder} 会抛“Close the existing render pass”。</p>
 	 *
-	 * @param givenPass 事件提供的 pass；为 null 时自行创建（旧行为），但若已有别的 pass 打开则跳过本帧
+	 * @param givenPass 事件提供的 pass；为 null 时自行创建
 	 */
-	public void render(@Nullable RenderPass givenPass) {
+	public void render(@Nullable RenderPass givenPass, Vec3 camPos, RenderTarget fb) {
 		// 第一件事就是收掉本帧的走树：它不依赖 context，也不该被后面的任何早退绕过，
 		// 否则 prepareMarker 会被留到下一帧的 startPrepare 才处理（形状改动晚一帧生效）。
-		joinPrepare();
-
-		var context = recordedWorldRenderContext;
-		if(context == null) return;
-		Vec3 camPos = context.camera().pos;
-
-		// TODO sort 放进异步任务中
-		sortedRoots.clear();
-		for(OctreeNode root : renderOctrees.values())
-			if(root != null) sortedRoots.add(root);
-		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, camPos), manhattanToBox(a, camPos)));
+		var sortedRoots = joinPrepare();
 
 		Matrix4f modelViewMatrix = RenderSystem.getModelViewMatrixCopy();
 		if(givenPass != null) {
-			drawRoots(givenPass, camPos, modelViewMatrix);
+			drawRoots(givenPass, camPos, sortedRoots, modelViewMatrix);
 			return;
 		}
 
 		// 3) 一整帧共用一个 RenderPass（自己创建时）
-		var fb = context.fb();
 		GpuTextureView colorAttachmentView = lpctools.util.RenderUtils.colorAttachmentViewOrDef(fb);
 		GpuTextureView depthAttachmentView = fb.hasDepth() ? fb.getDepthTextureView() : null;
 		try (RenderPass renderPass = RenderUtils.createRenderPassDefault(RenderSystem.getDevice().createCommandEncoder(),
 			renderPassLabel, colorAttachmentView, depthAttachmentView)) {
-			drawRoots(renderPass, camPos, modelViewMatrix);
+			drawRoots(renderPass, camPos, sortedRoots, modelViewMatrix);
 		}
 	}
 
-	/** 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用 */
+	/**
+	 * 把待执行的 encoder 任务（缓冲上传、节点换入树等）全部执行掉；只能在 render pass 外面调用
+	 *
+	 * <p>每个任务通过 {@link EncoderTask#run} 返回自己经 {@code writeToBuffer} 上传的字节数，按 {@link GenericConfigs#estimatedUploadBandwidthGBps}
+	 * 折算成理论传输时间，再用 {@link UpdateTimer#costExtraNanos} 从本次的更新预算里扣除。
+	 * 这只是估算：假设链路单向有效带宽恒定为配置值（默认由本机 PCIe 规格推算），不考虑驱动开销、Vulkan 暂存缓冲、命令录制延迟，
+	 * 也不代表实际 PCIe 吞吐（GL 下 glBufferSubData 立即调用，Vulkan 下真正的拷贝在提交后才执行）。</p>
+	 */
 	public void flushEncoderTasks(CommandEncoder encoder) {
+		double uploadBandwidthGBps = GenericConfigs.estimatedUploadBandwidthGBps.getDoubleValue();
 		try (var timer = UpdateTimer.pushTimer()) {
 			while (!timer.isTired()) {
-				Consumer<CommandEncoder> task = pendingEncoderTasks.poll();
+				EncoderTask task = pendingEncoderTasks.poll();
 				if(task == null) break;
-				task.accept(encoder);
+				long bytes = task.run(encoder);
+				if(bytes > 0) {
+					// GB/s 换算成 byte/ns 后数值相同，因此传输耗时(ns) = 字节数 / 假定带宽
+					long nanos = (long) Math.ceil(bytes / uploadBandwidthGBps);
+					timer.costExtraNanos(nanos);
+				}
 			}
 		}
 	}
 
 	/** 在给定 pass 里按顺序画所有根节点 */
-	private void drawRoots(RenderPass renderPass, Vec3 camPos, Matrix4f modelViewMatrix) {
+	private void drawRoots(RenderPass renderPass, Vec3 camPos, ArrayList<OctreeNode> sortedRoots, Matrix4f modelViewMatrix) {
 		// 借来的 pass 可能还留着 vanilla 之前设置过的裁剪框（自己新建的没这个问题），先清掉
 		renderPass.disableScissor();
 		renderPass.setPipeline(RenderSystem.getCompiledPipeline(renderOption.pipeline(), renderPass.activeSubpass()));
@@ -152,7 +154,6 @@ public class RenderInstance implements QuietAutoCloseable {
 		renderOctrees.clear();
 	}
 
-	private Registries.MASAWorldRenderContext recordedWorldRenderContext;
 	private final RenderOption renderOption;
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChange = new Long2ObjectOpenHashMap<>();
 	private Long2ObjectOpenHashMap<ShapeRefList> shapesToChangeSwap = new Long2ObjectOpenHashMap<>();
@@ -163,10 +164,8 @@ public class RenderInstance implements QuietAutoCloseable {
 	static {GlobalRenderPreparer.init();}
 
 	// preparer 线程产生、render 线程消费的“收尾任务”（缓冲上传、分裂换节点等）。
-	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 Consumer 塞进来，render 时在主线程统一执行。
-	private final Queue<Consumer<CommandEncoder>> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
-	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
-	private final ArrayList<OctreeNode> sortedRoots = new ArrayList<>();
+	// 由 RenderPreparer 在异步阶段把 prepareUpdate 返回的 EncoderTask 塞进来，render 时在主线程统一执行。
+	private final Queue<EncoderTask> pendingEncoderTasks = new ConcurrentLinkedQueue<>();
 	// 每个根节点的 DynamicTransforms 都要单独写一份；unitColor/identityMatrix 不会被修改，
 	// 可以安全复用（见 render() 里的注释：会被修改的对象不能复用）
 	private final Vector4f unitColor = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -178,7 +177,7 @@ public class RenderInstance implements QuietAutoCloseable {
 		renderOption.timing().register(this, true);
 	}
 
-	void enqueueEncoderTask(Consumer<CommandEncoder> task) { pendingEncoderTasks.add(task); }
+	void enqueueEncoderTask(EncoderTask task) { pendingEncoderTasks.add(task); }
 
 	int sizePerVertex() { return emptyBytes.length; }
 	byte[] emptyBytes() { return emptyBytes; }
@@ -187,18 +186,10 @@ public class RenderInstance implements QuietAutoCloseable {
 		shapesToChange.computeIfAbsent(InstanceUtils.packedRegionCoord(ref.center), _ -> new ShapeRefList()).add(ref);
 	}
 
-	void joinPrepare() { preparer.joinPrepare(); }
+	ArrayList<OctreeNode> joinPrepare() { return preparer.joinPrepare(); }
 
-	void renderPrepare(Registries.MASAWorldRenderContext context, LimitedHeap<OctreeNode> taskHeap) {
-		recordedWorldRenderContext = context;
-		preparer.startPrepare(takeShapeChanges(), context.camera().pos, taskHeap);
-	}
-
-	// 相机到节点包围盒的曼哈顿距离（只算盒外那段）
-	private static double manhattanToBox(OctreeNode node, Vec3 pos) {
-		return Math.abs(pos.x - Math.clamp(pos.x, node.startX, node.startX + node.side))
-			+ Math.abs(pos.y - Math.clamp(pos.y, node.startY, node.startY + node.side))
-			+ Math.abs(pos.z - Math.clamp(pos.z, node.startZ, node.startZ + node.side));
+	void renderPrepare(Vec3 camPos, Frustum frustum, LimitedHeap<OctreeNode> taskHeap) {
+		preparer.startPrepare(takeShapeChanges(), camPos, frustum, taskHeap);
 	}
 
 	Long2ObjectOpenHashMap<ShapeRefList> takeShapeChanges() {

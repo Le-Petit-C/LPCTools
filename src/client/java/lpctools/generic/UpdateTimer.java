@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
  */
 public interface UpdateTimer extends QuietAutoCloseable {
 	boolean isTired();
+	void costExtraNanos(long nanos);
 
 	static void scheduleCostiveCloseable(QuietAutoCloseable clearTask) { TimerSource.instance.scheduleCostiveClearTask(clearTask); }
 	static UpdateTimer pushTimer() { return TimerSource.instance.push(); }
@@ -30,6 +31,8 @@ class TimerSource implements UpdateTimer, Registries.BetweenRenderFrames {
 		startNano = currentNano;
 		return updateTimer <= 0;
 	}
+
+	@Override public void costExtraNanos(long nanos) { updateTimer -= nanos; }
 
 	@Override public void close() {
 		if(--depth == 0) updateTimer -= System.nanoTime() - startNano;

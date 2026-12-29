@@ -1,26 +1,30 @@
 package lpctools.lpcfymasaapi.render.instance;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import lpctools.lpcfymasaapi.Registries;
-import lpctools.lpcfymasaapi.render.translucentShapes.RenderTiming;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Consumer;
 
 public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Registries.BetweenRenderFrames {
 	public static void init() {}
 
 	@Override public void onRenderWorldPreMain(Registries.MASAWorldRenderContext context) {
 		taskHeap.setLimit(Math.max(InstanceUtils.updateTaskLimit - submittedTaskCount, 1));
-		lastCameraPos = context.camera().pos;
+		var cameraPos = lastCameraPos = context.camera().pos;
+		var frustum = lastFrustum = new Frustum(context.frustum());
+		fb = context.fb();
 		for(RenderTiming timing : RenderTiming.values()) {
 			for(RenderInstance instance : timing.runner())
-				instance.renderPrepare(context, taskHeap);
+				instance.renderPrepare(cameraPos, frustum, taskHeap);
 		}
 	}
 
@@ -30,7 +34,7 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 				instance.joinPrepare();
 		}
 		taskHeap.pourOut((_, node) -> {
-			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, false), Util.backgroundExecutor())
+			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, lastFrustum, false), Util.backgroundExecutor())
 				.whenComplete(
 					(task, exception) -> {
 						if(exception == null) completedAsyncTasks.add(new NormallyCompletedAsyncTask(node.renderInstance, task));
@@ -52,11 +56,18 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 		}
 	}
 
-	@SuppressWarnings("unused") private static final GlobalRenderPreparer instance = new GlobalRenderPreparer();
+	void render(@Nullable RenderPass pass, RenderInstance instance) {
+		if(fb == null) return;
+		instance.render(pass, lastCameraPos, fb);
+	}
+
+	static final GlobalRenderPreparer instance = new GlobalRenderPreparer();
 
 	private final LimitedHeap<OctreeNode> taskHeap = new LimitedHeap<>();
 	private final ConcurrentLinkedQueue<CompletedAsyncTask> completedAsyncTasks = new ConcurrentLinkedQueue<>();
-	private Vec3 lastCameraPos = Vec3.ZERO;
+	private Vec3 lastCameraPos = null;
+	private Frustum lastFrustum = null;
+	private RenderTarget fb = null;
 	private int submittedTaskCount = 0;
 
 	private GlobalRenderPreparer() {
@@ -66,13 +77,13 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 
 	private interface CompletedAsyncTask {
 		RenderInstance instance();
-		Consumer<CommandEncoder> task();
+		EncoderTask task();
 	}
 
-	private record NormallyCompletedAsyncTask(RenderInstance instance, Consumer<CommandEncoder> task) implements CompletedAsyncTask {}
+	private record NormallyCompletedAsyncTask(RenderInstance instance, EncoderTask task) implements CompletedAsyncTask {}
 	private record ExceptionallyCompletedAsyncTask(RuntimeException t) implements CompletedAsyncTask {
 		ExceptionallyCompletedAsyncTask(Throwable t) { this(t instanceof RuntimeException re ? re : new CompletionException(t)); }
 		@Override public RenderInstance instance() { throw t; }
-		@Override public Consumer<CommandEncoder> task() { throw t; }
+		@Override public EncoderTask task() { throw t; }
 	}
 }

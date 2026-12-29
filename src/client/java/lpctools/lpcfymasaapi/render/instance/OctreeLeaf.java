@@ -9,6 +9,7 @@ import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.Vector3dEx;
 import lpctools.util.javaex.QuietAutoCloseable;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
@@ -34,7 +35,7 @@ class OctreeLeaf extends OctreeNode {
 
 	@Override protected int shapeCount() { return shapeCount; }
 
-	@Override public void prepare(Vec3 cameraPos
+	@Override public void prepare(Vec3 cameraPos, Frustum frustum, boolean visible
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
@@ -43,7 +44,10 @@ class OctreeLeaf extends OctreeNode {
 		if(shapeCount == 0 && !suppressStructModify && thenToChange.isEmpty()) {
 			thisRef.setNode(null);
 			thisRef.notifyChanged();
-			renderInstance.enqueueEncoderTask(_ -> close());
+			renderInstance.enqueueEncoderTask(_ -> {
+				close();
+				return 0;
+			});
 			return;
 		}
 		int modifiedSize = thenToChange.size();
@@ -63,12 +67,12 @@ class OctreeLeaf extends OctreeNode {
 		}
 	}
 
-	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify) {
+	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, Frustum frustum, boolean suppressStructModify) {
 		hasRunningTask = true;
 		thisRef.notifyChanged();
 		ShapeRefList thenToChange = this.thenToChange;
 		this.thenToChange = new ShapeRefList();
-		return ()->updateAsync(cameraPos, thenToChange, suppressStructModify);
+		return ()->updateAsync(cameraPos, frustum, thenToChange, suppressStructModify);
 	}
 
 	@Override protected void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer) {
@@ -244,7 +248,7 @@ class OctreeLeaf extends OctreeNode {
 		ref.startVertexIndex = -1;
 	}
 
-	Consumer<CommandEncoder> updateAsync(Vec3 cameraPos, ShapeRefList thenToChange, boolean suppressStructModify) {
+	EncoderTask updateAsync(Vec3 cameraPos, Frustum frustum, ShapeRefList thenToChange, boolean suppressStructModify) {
 		for(ShapeRefImpl ref : thenToChange) {
 			if(ref.indexInList == -1) addShape(ref);
 			else removeShape(ref);
@@ -264,31 +268,34 @@ class OctreeLeaf extends OctreeNode {
 				}
 			}
 			OctreeBranch newNode = new OctreeBranch(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
-			ArrayList<Consumer<CommandEncoder>> subUpdates = new ArrayList<>();
+			ArrayList<EncoderTask> subUpdates = new ArrayList<>();
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
 			// 但是推迟几帧之后也会更新
 			// 此处抑制更新比较安全
-			newNode.prepare(cameraPos, toChange, 0, shapeCount,
-				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, true).get()), true);
+			newNode.prepare(cameraPos, frustum, toChange, 0, shapeCount,
+				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, frustum, true).get()), true);
 			return encoder->completeBreak(encoder, newNode, subUpdates);
 		}
 		else if(thenToChange.isEmpty()) return resort(cameraPos);
 		else return rebuild(cameraPos);
 	}
 
-	void completeBreak(CommandEncoder encoder, OctreeBranch newNode, ArrayList<Consumer<CommandEncoder>> subUpdates) {
+	long completeBreak(CommandEncoder encoder, OctreeBranch newNode, ArrayList<EncoderTask> subUpdates) {
 		thisRef.setNode(newNode);
 		for(var ref : thenToChange) renderInstance.shapeRefChanged(ref);
-		for(Consumer<CommandEncoder> task : subUpdates) task.accept(encoder);
+		long uploadedBytes = 0;
+		for(EncoderTask task : subUpdates) uploadedBytes += task.run(encoder);
 		thisRef.notifyChanged();
 		close();
+		return uploadedBytes;
 	}
 
-	private Consumer<CommandEncoder> resort(Vec3 cameraPos) {
+	private EncoderTask resort(Vec3 cameraPos) {
 		// 空了也要把“已上传”的索引数清掉，否则这一帧还会用旧缓冲画出已经删掉的形状
 		if(elementCount == 0) return _ -> {
 			uploadedIndexCount = 0;
 			hasRunningTask = false;
+			return 0;
 		};
 		Vector3d resortPos = new Vector3d();
 		resortPos.set(
@@ -320,7 +327,7 @@ class OctreeLeaf extends OctreeNode {
 		return encoder -> completeResort(encoder, indexByteBuffer, indexType, resortPos);
 	}
 
-	private void completeResort(CommandEncoder encoder, ByteBuffer indexByteBuffer, IndexType indexType, Vector3d resortPos) {
+	private long completeResort(CommandEncoder encoder, ByteBuffer indexByteBuffer, IndexType indexType, Vector3d resortPos) {
 		hasRunningTask = false;
 		lastResortPos.set(resortPos).sub(startX, startY, startZ);
 		if(indexBuffer == null || indexBuffer.size() < indexByteBuffer.limit()) {
@@ -331,12 +338,14 @@ class OctreeLeaf extends OctreeNode {
 				indexByteBuffer.capacity());
 		}
 		uploadedIndexCount = indexCount;
-		encoder.writeToBuffer(indexBuffer.slice(0, indexByteBuffer.limit()), indexByteBuffer);
+		int bytesToUpload = indexByteBuffer.limit();
+		encoder.writeToBuffer(indexBuffer.slice(0, bytesToUpload), indexByteBuffer);
 		this.indexType = indexType;
+		return bytesToUpload;
 	}
 
-	private Consumer<CommandEncoder> rebuild(Vec3 cameraPos) {
-		Consumer<CommandEncoder> resortTask = resort(cameraPos);
+	private EncoderTask rebuild(Vec3 cameraPos) {
+		EncoderTask resortTask = resort(cameraPos);
 		int sizePerVertex = renderInstance.sizePerVertex();
 		int fullSize = arrangedVertices.length * sizePerVertex;
 		if(fullSize == 0) return resortTask;
@@ -367,18 +376,19 @@ class OctreeLeaf extends OctreeNode {
 		}
 	}
 
-	private void completeRebuildNoGrow(CommandEncoder encoder, Consumer<CommandEncoder> resortTask, ByteBuffer vertexByteBuffer, GpuBufferSlice slice) {
+	private long completeRebuildNoGrow(CommandEncoder encoder, EncoderTask resortTask, ByteBuffer vertexByteBuffer, GpuBufferSlice slice) {
+		long uploadedBytes = vertexByteBuffer.remaining();
 		encoder.writeToBuffer(slice, vertexByteBuffer);
-		resortTask.accept(encoder);
+		return uploadedBytes + resortTask.run(encoder);
 	}
 
-	private void completeRebuildWithGrow(CommandEncoder encoder, Consumer<CommandEncoder> resortTask, ByteBuffer vertexByteBuffer) {
+	private long completeRebuildWithGrow(CommandEncoder encoder, EncoderTask resortTask, ByteBuffer vertexByteBuffer) {
 		tryClose(vertexBuffer);
 		vertexBuffer = RenderSystem.getDevice().createBuffer(
 			InstanceUtils.vertexBufferLabel,
 			GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
 			vertexByteBuffer.limit());
-		completeRebuildNoGrow(encoder, resortTask, vertexByteBuffer, vertexBuffer.slice());
+		return completeRebuildNoGrow(encoder, resortTask, vertexByteBuffer, vertexBuffer.slice());
 	}
 
 	@Contract("_->null")
