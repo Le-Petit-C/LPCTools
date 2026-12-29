@@ -2,6 +2,7 @@ package lpctools.lpcfymasaapi.render.translucentShapes;
 
 import com.google.common.collect.ImmutableSet;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import lpctools.lpcfymasaapi.render.instance.RenderTiming;
 import org.jetbrains.annotations.NotNull;
 
 public record RenderOption(RenderPipeline pipeline, RenderTiming timing, boolean modelOffsetOntoMatrix, @NotNull ImmutableSet<ExtraBindings> extraBindings) {

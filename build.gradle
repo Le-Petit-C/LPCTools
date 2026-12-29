@@ -115,8 +115,8 @@ dependencies {
 	// compileOnly "maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}"
 	runtimeOnly "maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}"
 	// FlashBack（仅用于开发运行时测试）
-	compileOnly "maven.modrinth:flashback:${project.flashback_version}"
-	runtimeOnly "maven.modrinth:flashback:${project.flashback_version}"
+	// compileOnly "maven.modrinth:flashback:${project.flashback_version}"
+	// runtimeOnly "maven.modrinth:flashback:${project.flashback_version}"
 }
 
 processClientResources {

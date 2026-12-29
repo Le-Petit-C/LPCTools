@@ -11,6 +11,7 @@ import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.*;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.IntegerConfig;
 import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
+import lpctools.lpcfymasaapi.render.instance.PcieBandwidthDetector;
 import lpctools.util.CachedSupplier;
 import lpctools.util.inGame.HasCommandMethod;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -57,6 +58,8 @@ public class GenericConfigs {
     @SuppressWarnings("unused")
     public static final ButtonConfig clearLPCToolsCache = addButtonConfig("clearLPCToolsCache", (b, m)->CachedSupplier.clearAllCache());
     public static final DoubleConfig updateMillisLimitPerFrame = addDoubleConfig("updateMillisLimitPerFrame", 2, 0.5, 1000, UpdateTimer::notifyLimitConfigChanged);
+    // 默认值取探测到的本机 GPU PCIe 链路理论带宽（GB/s）；注册配置时探测一次，之后由配置系统保存/覆盖
+    public static final DoubleConfig estimatedUploadBandwidthGBps = addDoubleConfig("estimatedUploadBandwidthGBps", detectedUploadBandwidthGBps(), 0.001, 100000);
     public static final UniqueIntegerConfig maxCommandLength = addConfigEx(l->new UniqueIntegerConfig(l, "maxCommandLength", 32767, 0, Integer.MAX_VALUE, null));
     public static final ArrayOptionListConfig<HasCommandMethod> hasCommandMethod = addArrayOptionListConfig("hasCommandMethod");
     static {
@@ -70,6 +73,10 @@ public class GenericConfigs {
     public static final BooleanConfig malilibConfigSwitcherParentLostFix = addBooleanConfig("malilibConfigSwitcherParentLostFix", false);
     static {listStack.pop();}
     
+    private static double detectedUploadBandwidthGBps() {
+        return Math.round(PcieBandwidthDetector.detect() * 100.0) / 100.0;
+    }
+
     private static double hitBoxClamp(double x) { return Math.clamp(x, 0, 16); }
     private static void hitBoxCallback() {
         Vec3 pos = hitBoxRequirement.getPos();

@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntComparator;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ class OctreeBranch extends OctreeNode {
 		return shapeCount;
 	}
 
-	@Override public void prepare(Vec3 cameraPos
+	@Override public void prepare(Vec3 cameraPos, Frustum frustum, boolean visible
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
@@ -51,6 +52,7 @@ class OctreeBranch extends OctreeNode {
 			int finalI = i;
 			separates[i] = AlgorithmUtils.binarySearch(toChange, separates[i - 1], separates[i + 1], ref -> subNodeIndex(ref.center) >= finalI);
 		}
+		renderNodeCount = 0;
 		for(int i = 0; i < 8; ++i) {
 			OctreeNode node = subNodes[i];
 			int start = separates[i], end = separates[i + 1];
@@ -59,18 +61,22 @@ class OctreeBranch extends OctreeNode {
 				//noinspection resource
 				node = subNodes[i] = allocateLeaf(i);
 			}
-			if (node != null) node.prepare(cameraPos, toChange, start, end, modifiedTaskHeap, suppressStructModify || shouldMerge || thisHasRunningTask);
+			if (node != null) {
+				boolean subVisible = visible && node.isVisible(frustum);
+				node.prepare(cameraPos, frustum, subVisible, toChange, start, end, modifiedTaskHeap, suppressStructModify || shouldMerge || thisHasRunningTask);
+				if(subVisible && subNodes[i] != null) renderOrder[renderNodeCount++] = i;
+			}
 		}
 		tryUpdateStatistics();
 		// Branch 在 shapeCount == 0 时会自己 merge 成 Leaf 再把自己清理了，这里也许不用写额外逻辑
 		IntArrays.quickSort(renderOrder, 0, renderNodeCount, IntComparator.comparingDouble(i -> -subNodes[i].distanceSquaredCache));
 	}
 
-	@Override public Supplier<Consumer<CommandEncoder>> prepareUpdate(Vec3 cameraPos, boolean suppressStructModify) {
+	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, Frustum frustum, boolean suppressStructModify) {
 		if (suppressStructModify) throw new IllegalArgumentException();
 		thisHasRunningTask = true;
 		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
-		return ()->merge(cameraPos);
+		return ()->merge(cameraPos, frustum);
 	}
 
 	@Override public void close() {
@@ -113,23 +119,24 @@ class OctreeBranch extends OctreeNode {
 
 	int subNodeIndex(Vec3 pos) { return subNodeIndex(pos.x, pos.y, pos.z); }
 
-	private Consumer<CommandEncoder> merge(Vec3 cameraPos) {
+	private EncoderTask merge(Vec3 cameraPos, Frustum frustum) {
 		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
 		OctreeLeaf newLeaf = new OctreeLeaf(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 		ShapeRefList list = new ShapeRefList();
 		ArrayList<QuietAutoCloseable> closeActions = new ArrayList<>();
 		pourOutShapes(list::add, closeActions::add);
-		newLeaf.prepare(cameraPos, list, 0, list.size(), (_, _) -> {}, true);
-		Consumer<CommandEncoder> leafComplete = newLeaf.prepareUpdate(cameraPos, true).get();
+		newLeaf.prepare(cameraPos, frustum, list, 0, list.size(), (_, _) -> {}, true);
+		EncoderTask leafComplete = newLeaf.prepareUpdate(cameraPos, frustum, true).get();
 		return encoder -> completeMerge(encoder, newLeaf, leafComplete, closeActions);
 	}
 
-	private void completeMerge(CommandEncoder encoder, OctreeLeaf newLeaf, Consumer<CommandEncoder> leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
+	private long completeMerge(CommandEncoder encoder, OctreeLeaf newLeaf, EncoderTask leafComplete, ArrayList<QuietAutoCloseable> closeActions) {
 		thisRef.setNode(newLeaf);
 		pourOutShapes(renderInstance::shapeRefChanged, _ -> {});
 		for (QuietAutoCloseable o : closeActions) o.close();
-		leafComplete.accept(encoder);
+		long uploadedBytes = leafComplete.run(encoder);
 		thisRef.notifyChanged();
+		return uploadedBytes;
 	}
 
 	private OctreeLeaf allocateLeaf(int i) {
@@ -148,11 +155,8 @@ class OctreeBranch extends OctreeNode {
 		shouldUpdateStatistics = false;
 		shapeCount = 0;
 		subHasRunningTask = false;
-		renderNodeCount = 0;
-		for (int i = 0; i < subNodes.length; i++) {
-			OctreeNode node = subNodes[i];
+		for (OctreeNode node : subNodes) {
 			if (node != null) {
-				renderOrder[renderNodeCount++] = i;
 				shapeCount += node.shapeCount();
 				subHasRunningTask |= node.hasRunningTask();
 			}

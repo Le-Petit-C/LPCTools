@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import lpctools.lpcfymasaapi.render.LPCRenderPipelines;
 import lpctools.lpcfymasaapi.render.PositionColorLineWidthVertex;
 import lpctools.lpcfymasaapi.render.instance.RenderInstance;
+import lpctools.lpcfymasaapi.render.instance.RenderTiming;
 import org.joml.Vector3d;
 
 public class Sphere extends PositionedShape<PositionColorLineWidthVertex> {
