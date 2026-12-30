@@ -1,6 +1,9 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import com.mojang.renderpearl.api.commands.CommandEncoder;
+import lpctools.generic.async.TaskPriority;
+
+import java.util.function.Supplier;
 
 /**
  * 延迟到主线程执行的 encoder 收尾任务。
@@ -12,4 +15,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 @FunctionalInterface
 interface EncoderTask {
 	long run(CommandEncoder encoder);
+	interface EncoderTaskSupplier extends Supplier<EncoderTask> {
+		TaskPriority taskType();
+	}
 }

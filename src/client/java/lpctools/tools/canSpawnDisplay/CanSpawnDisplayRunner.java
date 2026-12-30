@@ -6,6 +6,8 @@ import lpctools.compact.derived.ShapeList;
 import lpctools.generic.GenericRegistry;
 import lpctools.generic.GenericUtils;
 import lpctools.generic.UpdateTimer;
+import lpctools.generic.async.AsyncUtils;
+import lpctools.generic.async.TaskPriority;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.lpcfymasaapi.render.translucentShapes.ShapeReference;
 import lpctools.tools.ToolUtils;
@@ -228,7 +230,7 @@ public class CanSpawnDisplayRunner implements AutoCloseable, Registries.ClientWo
     }
     
     private RunningTask testChunkAsync(@NotNull Combined3x3Chunk chunk, @NotNull LevelLightEngine lightingProvider, long packedChunkPos){
-        return new RunningTask(packedChunkPos, GenericUtils.supplyAsync(()->AsyncChunkTest(chunk, lightingProvider, packedChunkPos)));
+        return new RunningTask(packedChunkPos, AsyncUtils.supplyAsync(()->AsyncChunkTest(chunk, lightingProvider, packedChunkPos), TaskPriority.TOOL_ASYNC_TASK));
     }
     
     private TaskResult AsyncChunkTest(@NotNull Combined3x3Chunk chunk, @NotNull LevelLightEngine light, long packedChunkPos){

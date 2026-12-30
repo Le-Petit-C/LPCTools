@@ -1,6 +1,8 @@
 package lpctools.generic;
 
 import it.unimi.dsi.fastutil.longs.*;
+import lpctools.generic.async.AsyncUtils;
+import lpctools.generic.async.TaskPriority;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.util.Packed;
 import net.minecraft.client.Minecraft;
@@ -245,7 +247,7 @@ public class ChunkedTaskInstance implements AutoCloseable {
 					task.remove();
 					if(delayedCallback.task != null) {
 						var runningTask = new RunningTask(task.instance, task.packedChunkPos, task.distanceCache,
-							GenericUtils.supplyAsync(delayedCallback.task), task.marker);
+							AsyncUtils.supplyAsync(delayedCallback.task, TaskPriority.TOOL_ASYNC_TASK), task.marker);
 						task.instance.runningTasks.put(task.packedChunkPos, runningTask);
 						--availableTaskCount;
 					}

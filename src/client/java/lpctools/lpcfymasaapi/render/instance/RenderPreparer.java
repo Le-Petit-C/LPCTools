@@ -2,8 +2,9 @@ package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import lpctools.generic.UpdateTimer;
+import lpctools.generic.async.AsyncUtils;
+import lpctools.generic.async.TaskPriority;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
@@ -50,7 +51,7 @@ class RenderPreparer {
 		this.taskHeap = taskHeap;
 		var marker = prepareMarker = new AtomicBoolean(true);
 		this.frustum = frustum;
-		prepareRunner = CompletableFuture.runAsync(()->prepareAsyncThread(marker), Util.backgroundExecutor());
+		prepareRunner = AsyncUtils.runAsync(()->prepareAsyncThread(marker), TaskPriority.RENDER_PREPARE);
 	}
 
 	private void prepareAsyncThread(AtomicBoolean marker) { if(marker.getAndSet(false)) runPrepare(sortedRoots); }

@@ -4,6 +4,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntComparator;
+import lpctools.generic.async.TaskPriority;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -12,7 +13,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 class OctreeBranch extends OctreeNode {
 	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
@@ -30,6 +30,11 @@ class OctreeBranch extends OctreeNode {
 	@Override protected int shapeCount() {
 		tryUpdateStatistics();
 		return shapeCount;
+	}
+
+	@Override protected boolean hasPendingShapeChanges() {
+		tryUpdateStatistics();
+		return subHasPendingShapeChanges;
 	}
 
 	@Override public void prepare(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean visible
@@ -72,11 +77,14 @@ class OctreeBranch extends OctreeNode {
 		IntArrays.quickSort(renderOrder, 0, renderNodeCount, IntComparator.comparingDouble(i -> -subNodes[i].distanceSquaredCache));
 	}
 
-	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean suppressStructModify) {
+	@Override public EncoderTask.EncoderTaskSupplier prepareUpdate(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean suppressStructModify) {
 		if (suppressStructModify) throw new IllegalArgumentException();
+		final boolean shapeModified = hasPendingShapeChanges();
 		thisHasRunningTask = true;
-		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
-		return ()->merge(cameraPos, moveSpeed, frustum);
+		return new EncoderTask.EncoderTaskSupplier() {
+			@Override public TaskPriority taskType() { return shapeModified ? TaskPriority.SHAPE_MODIFY : TaskPriority.SHAPE_REBUILD; }
+			@Override public EncoderTask get() { return merge(cameraPos, moveSpeed, frustum); }
+		};
 	}
 
 	@Override public void close() {
@@ -98,6 +106,7 @@ class OctreeBranch extends OctreeNode {
 	int renderNodeCount = 0;
 	boolean thisHasRunningTask = false;
 	boolean subHasRunningTask = false;
+	boolean subHasPendingShapeChanges = false;
 
 	OctreeBranch(RenderInstance instance, NodeRef thisRef, Vec3 basePoint, int startX, int startY, int startZ, int side) {
 		super(instance, thisRef, basePoint, startX, startY, startZ, side);
@@ -120,7 +129,6 @@ class OctreeBranch extends OctreeNode {
 	int subNodeIndex(Vec3 pos) { return subNodeIndex(pos.x, pos.y, pos.z); }
 
 	private EncoderTask merge(Vec3 cameraPos, double moveSpeed, Frustum frustum) {
-		// Branch 触发了 prepareUpdate 只能是触发了 merge 的情况
 		OctreeLeaf newLeaf = new OctreeLeaf(renderInstance, thisRef, basePoint, startX, startY, startZ, side);
 		ShapeRefList list = new ShapeRefList();
 		ArrayList<QuietAutoCloseable> closeActions = new ArrayList<>();
@@ -155,16 +163,22 @@ class OctreeBranch extends OctreeNode {
 		shouldUpdateStatistics = false;
 		shapeCount = 0;
 		subHasRunningTask = false;
+		subHasPendingShapeChanges = false;
 		for (OctreeNode node : subNodes) {
 			if (node != null) {
 				shapeCount += node.shapeCount();
 				subHasRunningTask |= node.hasRunningTask();
+				subHasPendingShapeChanges |= node.hasPendingShapeChanges();
 			}
 		}
 	}
 
 	private record BranchSubNodeRef(OctreeBranch branch, int index) implements NodeRef {
 		@Override public void setNode(OctreeNode node) { branch.subNodes[index] = node; }
-		@Override public void notifyChanged() { branch.shouldUpdateStatistics = true; }
+		@Override public void notifyChanged() {
+			if(branch.shouldUpdateStatistics) return;
+			branch.shouldUpdateStatistics = true;
+			branch.thisRef.notifyChanged();
+		}
 	}
 }

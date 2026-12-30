@@ -5,17 +5,16 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import lpctools.generic.RenderLimitParams;
+import lpctools.generic.async.AsyncUtils;
 import lpctools.lpcfymasaapi.Registries;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -41,7 +40,8 @@ public class GlobalRenderPreparer implements Registries.WorldPreMainRender, Regi
 		}
 		double moveSpeed = this.moveSpeed;
 		taskHeap.pourOut((_, node) -> {
-			CompletableFuture.supplyAsync(node.prepareUpdate(lastCameraPos, moveSpeed, lastFrustum, false), Util.backgroundExecutor())
+			EncoderTask.EncoderTaskSupplier taskSupplier = node.prepareUpdate(lastCameraPos, moveSpeed, lastFrustum, false);
+			AsyncUtils.supplyAsync(taskSupplier, taskSupplier.taskType())
 				.whenComplete(
 					(task, exception) -> {
 						if(exception == null) completedAsyncTasks.add(new NormallyCompletedAsyncTask(node.renderInstance, task));
