@@ -47,7 +47,7 @@ class OctreeLeaf extends OctreeNode {
 		}
 		if(hasRunningTask) return;
 		if(shapeCount == 0 && !suppressStructModify && thenToChange.isEmpty()) {
-			thisRef.setNode(null);
+			thisRef.removeNode();
 			thisRef.notifyChanged();
 			renderInstance.enqueueEncoderTask(_ -> {
 				close();
@@ -242,31 +242,6 @@ class OctreeLeaf extends OctreeNode {
 		indexCount -= element.baseIndices.length;
 	}
 	private void removeShape(ShapeRefImpl ref) {
-		// 诊断检查：removeShape() 依赖 indexInList 指向本叶子 arrangedShapes 中对应的 ref。
-		// 曾经发生过空叶子收到不属于自己的删除事件，原代码只会在这里表现为不透明的
-		// ArrayIndexOutOfBoundsException（见 crash-reports/crash-2026-12-31_12.06.12-client.txt）。
-		// 但是无法复现此 crash, 只能等有没有别人能够偶然触发然后提交 issue
-		// 这里提前检查并把叶子和 ref 的状态写进异常信息，方便下次定位归属损坏的来源。
-		int index = ref.indexInList;
-		if(index < 0 || index >= arrangedShapes.length || arrangedShapes[index] != ref) {
-			String slotState = index < 0 ? "negative index"
-				: index >= arrangedShapes.length ? "index out of bounds"
-				: arrangedShapes[index] == null ? "null"
-				: "another shape";
-			throw new IllegalStateException(
-				"Shape ownership mismatch while removing a shape: "
-					+ "leaf=[" + startX + "," + startY + "," + startZ + "] side=" + side
-					+ ", shapeCount=" + shapeCount
-					+ ", indexInList=" + index
-					+ ", arrangedShapes.length=" + arrangedShapes.length
-					+ ", nextShapeIndex=" + nextShapeIndex
-					+ ", firstUnusedShapeIndex=" + firstUnusedShapeIndex
-					+ ", pendingChanges=" + thenToChange.size()
-					+ ", slotState=" + slotState
-					+ ", refId=" + System.identityHashCode(ref)
-					+ ", refCenter=[" + ref.center.x + "," + ref.center.y + "," + ref.center.z + "]"
-			);
-		}
 		--shapeCount;
 		arrangedShapes[ref.indexInList] = null;
 		int numVertices = ref.shape.vertices.length;

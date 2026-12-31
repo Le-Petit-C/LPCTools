@@ -5,6 +5,7 @@ import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.function.Consumer;
@@ -53,7 +54,9 @@ abstract class OctreeNode implements QuietAutoCloseable {
 	// 因此子节点无需分开判断自己是否是根节点、自己在父节点中的位置等一系列内容，调用提供的接口方法即可
 	interface NodeRef {
 		// 使用新的节点替换自己，在 break 或 merge 之后调用
-		void setNode(OctreeNode node);
+		void setNode(@NonNull OctreeNode node);
+		// 把自己清理了
+		void removeNode();
 		// 告诉父节点自己的状态发生了改变，需要更新父节点状态，包括形状数、“运行中”标签和待处理形状修改
 		void notifyChanged();
 	}

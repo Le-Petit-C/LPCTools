@@ -9,6 +9,7 @@ import lpctools.util.AlgorithmUtils;
 import lpctools.util.javaex.QuietAutoCloseable;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -174,7 +175,8 @@ class OctreeBranch extends OctreeNode {
 	}
 
 	private record BranchSubNodeRef(OctreeBranch branch, int index) implements NodeRef {
-		@Override public void setNode(OctreeNode node) { branch.subNodes[index] = node; }
+		@Override public void setNode(@NonNull OctreeNode node) { branch.subNodes[index] = node; }
+		@Override public void removeNode() { branch.subNodes[index] = null; }
 		@Override public void notifyChanged() {
 			if(branch.shouldUpdateStatistics) return;
 			branch.shouldUpdateStatistics = true;

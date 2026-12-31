@@ -1,6 +1,7 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import lpctools.generic.UpdateTimer;
 import lpctools.generic.async.AsyncUtils;
 import lpctools.generic.async.TaskPriority;
@@ -17,6 +18,9 @@ class RenderPreparer {
 	private final ShapeRefList emptyChangeList = new ShapeRefList();
 	// 根节点按 L1 距离由远到近排好的顺序（复用，避免每帧分配）
 	private final ArrayList<OctreeNode> sortedRoots = new ArrayList<>();
+	// prepare 期间请求删除的空根节点。不能等受每帧预算限制的 EncoderTask 再删：
+	// 在被删前，旧的空根仍可能接收新形状，之后删除任务会把已经复用的根节点的映射删掉。
+	private final LongOpenHashSet rootRemovals = new LongOpenHashSet();
 	// assert (prepareMarker == null) == (prepareRunner == null)
 	private AtomicBoolean prepareMarker;
 	private CompletableFuture<Void> prepareRunner;
@@ -64,22 +68,28 @@ class RenderPreparer {
 		double moveSpeed = this.moveSpeed;
 
 		sortedRoots.clear();
-		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
-			ShapeRefList changeList = changes.remove(entry.getLongKey());
-			if(changeList == null) changeList = emptyChangeList;
-			OctreeNode node = entry.getValue();
-			boolean visible = node.isVisible(frustum);
-			node.prepare(cameraPos, moveSpeed, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
-			if(visible) sortedRoots.add(node);
-		}
-		for(var entry : changes.long2ObjectEntrySet()) {
-			long key = entry.getLongKey();
-			ShapeRefList changeList = entry.getValue();
-			OctreeLeaf node = createLeaf(key);
-			parent.renderOctrees.put(key, node);
-			boolean visible = node.isVisible(frustum);
-			node.prepare(cameraPos, moveSpeed, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
-			if(visible) sortedRoots.add(node);
+		try {
+			for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
+				long key = entry.getLongKey();
+				ShapeRefList changeList = changes.remove(key);
+				if(changeList == null) changeList = emptyChangeList;
+				OctreeNode node = entry.getValue();
+				boolean visible = node.isVisible(frustum);
+				node.prepare(cameraPos, moveSpeed, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
+				if(visible && !rootRemovals.contains(key)) sortedRoots.add(node);
+			}
+			for(var entry : changes.long2ObjectEntrySet()) {
+				long key = entry.getLongKey();
+				ShapeRefList changeList = entry.getValue();
+				OctreeLeaf node = createLeaf(key);
+				parent.renderOctrees.put(key, node);
+				boolean visible = node.isVisible(frustum);
+				node.prepare(cameraPos, moveSpeed, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
+				if(visible && !rootRemovals.contains(key)) sortedRoots.add(node);
+			}
+			parent.renderOctrees.keySet().removeAll(rootRemovals);
+		} finally {
+			rootRemovals.clear();
 		}
 		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, cameraPos), manhattanToBox(a, cameraPos)));
 	}
@@ -91,19 +101,14 @@ class RenderPreparer {
 		int side = InstanceUtils.renderRegionSideLength;
 		int halfSide = side >> 1;
 		Vec3 basepoint = new Vec3(startX + halfSide, startY + halfSide, startZ + halfSide);
-		return new OctreeLeaf(parent, new RootNodeRef(parent, key), basepoint, startX, startY, startZ, side);
+		return new OctreeLeaf(parent, new RootNodeRef(parent, this, key), basepoint, startX, startY, startZ, side);
 	}
 
-	record RootNodeRef(RenderInstance instance, long key) implements OctreeNode.NodeRef {
-		@Override public void setNode(OctreeNode node) {
-			if (node == null) {
-				instance.enqueueEncoderTask(_ -> {
-					//noinspection resource
-					instance.renderOctrees.remove(key);
-					return 0;
-				});
-			}
-			else instance.renderOctrees.put(key, node);
+	record RootNodeRef(RenderInstance instance, RenderPreparer preparer, long key) implements OctreeNode.NodeRef {
+		@Override public void setNode(@NonNull OctreeNode node) { instance.renderOctrees.put(key, node); }
+		@Override public void removeNode() {
+			// 不能立即改 renderOctrees：此时 runPrepare 有可能正在遍历它。
+			preparer.rootRemovals.add(key);
 		}
 
 		@Override public void notifyChanged() {}
