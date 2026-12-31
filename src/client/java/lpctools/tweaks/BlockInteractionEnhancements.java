@@ -276,7 +276,7 @@ public class BlockInteractionEnhancements {
 			if (commandPrefix != null) {
 				BroadcastMode mode = broadcastMode.get();
 				LinkedHashMap<BlockPos, BlockState> brokenStates = buildBrokenBlockPoses(hitResult.getBlockPos(), manager.level);
-				for (var entry : brokenStates.entrySet()) {
+				for (var entry : brokenStates.reversed().entrySet()) {
 					var pos = entry.getKey();
 					var state = entry.getValue();
 					boolean shouldCommand;
