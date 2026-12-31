@@ -32,7 +32,6 @@
     "render.FrontendCommandEncoderMixin",
     "tools.blockBreakRestriction.ClientPlayerInteractionManagerMixin",
     "tools.furnaceMaintainer.ClientPlayerInteractionManagerMixin",
-    "TweakerooMixin.GuiConfigsMixin",
     "tweaks.barTweak.ClientPlayerInteractionManagerMixin",
     "tweaks.barTweak.InGameHudMixin",
     "tweaks.enchantmentLevelFix.MixinTranslationStorage",

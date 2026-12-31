@@ -5,6 +5,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.options.ConfigStringList;
+import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetConfigOption;
 import fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptions;
@@ -17,6 +18,7 @@ import lpctools.mixinInterfaces.MASAMixins.IGuiListBaseMixin;
 import lpctools.util.DataUtils;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,7 +40,6 @@ public class LPCfyTweakerooList {
 	}
 	
 	public static class FunctionClass{
-		public static @Nullable GuiConfigs tweakerooGuiConfigs;
 		public static Consumer<ImmutableList<IConfigBase>> optionSetter;
 		public final ImmutableList<IConfigBase> oldOptions = OPTIONS;
 		private final ImmutableMap<ConfigStringList, Function<ConfigStringList, LPCStringListWrapper>> mutingConfigs =
@@ -114,22 +115,35 @@ public class LPCfyTweakerooList {
 			Iterable<? extends ILPCConfig> getConfigs();
 		}
 		
+		private static @Nullable GuiConfigs findActiveTweakerooGuiConfigs(@Nullable Minecraft client){
+			if(client == null || client.gui == null) return null;
+			Screen screen = client.gui.screen();
+			while(screen != null){
+				if(screen instanceof GuiConfigs configs) return configs;
+				if(screen instanceof GuiBase guiBase) screen = guiBase.getParent();
+				else break;
+			}
+			return null;
+		}
+
+		@SuppressWarnings("unchecked")
+		private static WidgetListConfigOptions getListWidget(GuiConfigs configs){
+			return ((IGuiListBaseMixin<GuiConfigsBase.ConfigOptionWrapper, WidgetConfigOption, WidgetListConfigOptions>)configs)
+				.invokeGetListWidget();
+		}
+
 		private void sendUpdateCurrentScreen(){
 			Minecraft client = Minecraft.getInstance();
-			if(client.gui.screen() instanceof GuiConfigs configs)
-				tweakerooGuiConfigs = configs;
+			GuiConfigs activeConfigs = findActiveTweakerooGuiConfigs(client);
+			if(activeConfigs != null)
+				getListWidget(activeConfigs).markConfigsModified();
 			if(updateMarked) return;
 			updateMarked = true;
 			client.schedule(()->{
 				updateConfigs(lpcfyTweakerooList.getAsBoolean());
-				if(tweakerooGuiConfigs != null)
-					tweakerooGuiConfigs.initGui();
+				if(client.gui != null && client.gui.screen() instanceof GuiConfigs currentConfigs)
+					getListWidget(currentConfigs).refreshEntries();
 			});
-			if(tweakerooGuiConfigs != null){
-				//noinspection unchecked
-				((IGuiListBaseMixin<GuiConfigsBase.ConfigOptionWrapper, WidgetConfigOption, WidgetListConfigOptions>)tweakerooGuiConfigs)
-					.invokeGetListWidget().markConfigsModified();
-			}
 		}
 		
 		private class BlockListLPCWrapper extends BlockListConfig implements LPCStringListWrapper{
@@ -180,17 +194,19 @@ public class LPCfyTweakerooList {
 			
 			@Override public void onValueChanged() {
 				super.onValueChanged();
-				if(wrappedConfig != null) wrappedConfig.setStrings(DataUtils.idListFromBlockList(getBlocks()));
-				sendUpdateCurrentScreen();
+				if(wrappedConfig != null) {
+					wrappedConfig.setStrings(DataUtils.idListFromBlockList(getBlocks()));
+					sendUpdateCurrentScreen();
+				}
 			}
 		}
 		private class EntityTypeListLPCWrapper extends EntityTypeListConfig implements LPCStringListWrapper{
 			private final ConfigStringList wrappedConfig;
 			public EntityTypeListLPCWrapper(ConfigStringList wrappedConfig) {
 				super(TweakConfigs.tweaks, "temp", null);
-				this.wrappedConfig = wrappedConfig;
 				setEntityTypes(DataUtils.entityTypeListFromIds(wrappedConfig.getDefaultStrings()));
 				setCurrentAsDefault(false);
+				this.wrappedConfig = wrappedConfig;
 				setValueFromStrings(wrappedConfig.getStrings());
 			}
 			
@@ -206,7 +222,6 @@ public class LPCfyTweakerooList {
 				boolean lastExpanded = expanded;
 				setEntityTypes(DataUtils.entityTypeListFromIds(strings));
 				expanded = lastExpanded;
-				sendUpdateCurrentScreen();
 			}
 			@Override public boolean isExpanded() {return expanded;}
 			@Override public void setValueFromJsonElement(@NotNull JsonElement data) {
@@ -235,8 +250,10 @@ public class LPCfyTweakerooList {
 			
 			@Override public void onValueChanged() {
 				super.onValueChanged();
-				if(wrappedConfig != null) wrappedConfig.setStrings(DataUtils.idListFromEntityTypeList(getEntityTypes()));
-				sendUpdateCurrentScreen();
+				if(wrappedConfig != null) {
+					wrappedConfig.setStrings(DataUtils.idListFromEntityTypeList(getEntityTypes()));
+					sendUpdateCurrentScreen();
+				}
 			}
 		}
 		
@@ -289,8 +306,10 @@ public class LPCfyTweakerooList {
 			
 			@Override public void onValueChanged() {
 				super.onValueChanged();
-				if(wrappedConfig != null) wrappedConfig.setStrings(DataUtils.idListFromItemList(getItems()));
-				sendUpdateCurrentScreen();
+				if(wrappedConfig != null) {
+					wrappedConfig.setStrings(DataUtils.idListFromItemList(getItems()));
+					sendUpdateCurrentScreen();
+				}
 			}
 		}
 	}

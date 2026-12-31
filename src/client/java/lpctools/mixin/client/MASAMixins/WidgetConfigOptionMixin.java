@@ -16,6 +16,7 @@ import fi.dy.masa.malilib.gui.widgets.WidgetConfigOptionBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptionsBase;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import lpctools.generic.GenericConfigs;
+import lpctools.lpcfymasaapi.LPCConfigPage;
 import lpctools.lpcfymasaapi.interfaces.ButtonBaseProvider;
 import lpctools.lpcfymasaapi.interfaces.ButtonConsumer;
 import lpctools.lpcfymasaapi.interfaces.ILPCConfigBase;
@@ -78,7 +79,7 @@ public abstract class WidgetConfigOptionMixin extends WidgetConfigOptionBase<Gui
     }
     @ModifyConstant(method = "addConfigOption", constant = @Constant(intValue = 10))
     int labelButtonDistance(int constant, @Local(argsOnly = true) IConfigBase config){
-        if(config instanceof ILPCConfigBase)
+        if(host instanceof LPCConfigPage.PageScreen && config instanceof ILPCConfigBase)
             constant = GenericConfigs.labelButtonDistance.getAsInt();
         return constant;
     }
