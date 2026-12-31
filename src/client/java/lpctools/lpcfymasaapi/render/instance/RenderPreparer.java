@@ -2,8 +2,9 @@ package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import lpctools.generic.UpdateTimer;
+import lpctools.generic.async.AsyncUtils;
+import lpctools.generic.async.TaskPriority;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
@@ -23,6 +24,7 @@ class RenderPreparer {
 	private Vec3 cameraPos;
 	private Frustum frustum;
 	private LimitedHeap<OctreeNode> taskHeap;
+	private double moveSpeed;
 
 	public RenderPreparer(RenderInstance parent) { this.parent = parent; }
 
@@ -41,14 +43,15 @@ class RenderPreparer {
 		return sortedRoots;
 	}
 
-	void startPrepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, Frustum frustum, LimitedHeap<OctreeNode> taskHeap) {
+	void startPrepare(Long2ObjectOpenHashMap<ShapeRefList> changes, Vec3 cameraPos, double moveSpeed, Frustum frustum, LimitedHeap<OctreeNode> taskHeap) {
 		joinPrepare();
 		this.changes = changes;
 		this.cameraPos = cameraPos;
+		this.moveSpeed = moveSpeed;
 		this.taskHeap = taskHeap;
 		var marker = prepareMarker = new AtomicBoolean(true);
 		this.frustum = frustum;
-		prepareRunner = CompletableFuture.runAsync(()->prepareAsyncThread(marker), Util.backgroundExecutor());
+		prepareRunner = AsyncUtils.runAsync(()->prepareAsyncThread(marker), TaskPriority.RENDER_PREPARE);
 	}
 
 	private void prepareAsyncThread(AtomicBoolean marker) { if(marker.getAndSet(false)) runPrepare(sortedRoots); }
@@ -58,6 +61,7 @@ class RenderPreparer {
 		Vec3 cameraPos = this.cameraPos;
 		Frustum frustum = this.frustum;
 		LimitedHeap<OctreeNode> taskHeap = this.taskHeap;
+		double moveSpeed = this.moveSpeed;
 
 		sortedRoots.clear();
 		for(var entry : parent.renderOctrees.long2ObjectEntrySet()) {
@@ -65,7 +69,7 @@ class RenderPreparer {
 			if(changeList == null) changeList = emptyChangeList;
 			OctreeNode node = entry.getValue();
 			boolean visible = node.isVisible(frustum);
-			node.prepare(cameraPos, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
+			node.prepare(cameraPos, moveSpeed, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
 			if(visible) sortedRoots.add(node);
 		}
 		for(var entry : changes.long2ObjectEntrySet()) {
@@ -74,7 +78,7 @@ class RenderPreparer {
 			OctreeLeaf node = createLeaf(key);
 			parent.renderOctrees.put(key, node);
 			boolean visible = node.isVisible(frustum);
-			node.prepare(cameraPos, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
+			node.prepare(cameraPos, moveSpeed, frustum, visible, changeList, 0, changeList.size(), taskHeap, false);
 			if(visible) sortedRoots.add(node);
 		}
 		sortedRoots.sort((a, b)->Double.compare(manhattanToBox(b, cameraPos), manhattanToBox(a, cameraPos)));

@@ -5,6 +5,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import lpctools.generic.async.TaskPriority;
 import lpctools.lpcfymasaapi.render.IPositionVertex;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.Vector3dEx;
@@ -20,7 +21,6 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 class OctreeLeaf extends OctreeNode {
 	@Override public void render(RenderPass renderPass, Vec3 cameraPos) {
@@ -35,11 +35,16 @@ class OctreeLeaf extends OctreeNode {
 
 	@Override protected int shapeCount() { return shapeCount; }
 
-	@Override public void prepare(Vec3 cameraPos, Frustum frustum, boolean visible
+	@Override protected boolean hasPendingShapeChanges() { return !thenToChange.isEmpty(); }
+
+	@Override public void prepare(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean visible
 		, ArrayList<ShapeRefImpl> toChange, int changeStartIndex, int changeEndIndex
 		, PrioritizedConsumer<? super OctreeNode> taskHeap, boolean suppressStructModify) {
 		updateDistanceCache(cameraPos);
-		for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
+		if(changeStartIndex != changeEndIndex) {
+			if(thenToChange.isEmpty()) thisRef.notifyChanged();
+			for(int i = changeStartIndex; i < changeEndIndex; ++i) thenToChange.add(toChange.get(i));
+		}
 		if(hasRunningTask) return;
 		if(shapeCount == 0 && !suppressStructModify && thenToChange.isEmpty()) {
 			thisRef.setNode(null);
@@ -67,12 +72,15 @@ class OctreeLeaf extends OctreeNode {
 		}
 	}
 
-	@Override public Supplier<EncoderTask> prepareUpdate(Vec3 cameraPos, Frustum frustum, boolean suppressStructModify) {
+	@Override public EncoderTask.EncoderTaskSupplier prepareUpdate(Vec3 cameraPos, double moveSpeed, Frustum frustum, boolean suppressStructModify) {
 		hasRunningTask = true;
 		thisRef.notifyChanged();
 		ShapeRefList thenToChange = this.thenToChange;
 		this.thenToChange = new ShapeRefList();
-		return ()->updateAsync(cameraPos, frustum, thenToChange, suppressStructModify);
+		return new EncoderTask.EncoderTaskSupplier() {
+			@Override public TaskPriority taskType() { return thenToChange.isEmpty() ? TaskPriority.SHAPE_REBUILD : TaskPriority.SHAPE_MODIFY; }
+			@Override public EncoderTask get() { return updateAsync(cameraPos, moveSpeed, frustum, thenToChange, suppressStructModify); }
+		};
 	}
 
 	@Override protected void pourOutShapes(Consumer<ShapeRefImpl> shapeConsumer, Consumer<QuietAutoCloseable> closeActionConsumer) {
@@ -248,14 +256,14 @@ class OctreeLeaf extends OctreeNode {
 		ref.startVertexIndex = -1;
 	}
 
-	EncoderTask updateAsync(Vec3 cameraPos, Frustum frustum, ShapeRefList thenToChange, boolean suppressStructModify) {
+	EncoderTask updateAsync(Vec3 cameraPos, double moveSpeed, Frustum frustum, ShapeRefList thenToChange, boolean suppressStructModify) {
 		for(ShapeRefImpl ref : thenToChange) {
 			if(ref.indexInList == -1) addShape(ref);
 			else removeShape(ref);
 		}
 		boolean needBreak;
 		if(!suppressStructModify && side != 1) {
-			int breakLimit = InstanceUtils.breakLimit(cameraPos, this);
+			int breakLimit = InstanceUtils.breakLimit(cameraPos, moveSpeed, this);
 			needBreak = shapeCount > breakLimit;
 		}
 		else needBreak = false;
@@ -272,8 +280,8 @@ class OctreeLeaf extends OctreeNode {
 			// 内层 prepareUpdate 也 suppressStructModify 虽然可能导致当前帧更新无法完成全部 break (如果形状都聚集在一个象限)
 			// 但是推迟几帧之后也会更新
 			// 此处抑制更新比较安全
-			newNode.prepare(cameraPos, frustum, toChange, 0, shapeCount,
-				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, frustum, true).get()), true);
+			newNode.prepare(cameraPos, moveSpeed, frustum, toChange, 0, shapeCount,
+				(_, node) -> subUpdates.add(node.prepareUpdate(cameraPos, moveSpeed, frustum, true).get()), true);
 			return encoder->completeBreak(encoder, newNode, subUpdates);
 		}
 		else if(thenToChange.isEmpty()) return resort(cameraPos);

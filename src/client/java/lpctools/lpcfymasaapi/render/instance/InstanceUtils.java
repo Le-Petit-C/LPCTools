@@ -1,12 +1,13 @@
 package lpctools.lpcfymasaapi.render.instance;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import lpctools.generic.RenderLimitParams;
 import lpctools.lpcfymasaapi.render.translucentShapes.RenderOption;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Supplier;
 
-class InstanceUtils {
+public class InstanceUtils {
 	static final int renderRegionSideShift = 11; // (32 - 11) * 3 = 63 < 64
 	static final int renderRegionCoordShift = 32 - renderRegionSideShift;
 	static final int renderRegionSideLength = 1 << renderRegionSideShift;
@@ -19,9 +20,31 @@ class InstanceUtils {
 	static final Supplier<String> indexBufferLabel = () -> appendLabel("IndexBuffer");
 	static final Supplier<String> vertexBufferLabel = () -> appendLabel("VertexBuffer");
 	static final Object2ObjectOpenHashMap<RenderOption, RenderInstance> renderInstances = new Object2ObjectOpenHashMap<>();
-	public static boolean reorganizationDistanced = false;
+	private static int mergeLimitConstant, breakLimitConstant;
+	private static double mergeLimitFactorPreDiv, breakLimitFactorPreDiv;
+	private static double speedEffectFactor;
 
 	private static String appendLabel(String tail) { return baseLabel + ' ' + tail; }
+
+	public static void updateLimitParams() {
+		int newMergeLimitConstant = RenderLimitParams.mergeLimitConstant.getIntegerValue();
+		int newBreakLimitConstant = RenderLimitParams.breakLimitConstant.getIntegerValue();
+		double newMergeLimitFactor = RenderLimitParams.mergeLimitFactor.getDoubleValue();
+		double newBreakLimitFactor = RenderLimitParams.breakLimitFactor.getDoubleValue();
+		if(newMergeLimitConstant > newBreakLimitConstant)
+			mergeLimitConstant = breakLimitConstant = (int)Math.round(Math.sqrt(newMergeLimitConstant * newBreakLimitConstant));
+		else {
+			mergeLimitConstant = newMergeLimitConstant;
+			breakLimitConstant = newBreakLimitConstant;
+		}
+		if(newMergeLimitFactor > newBreakLimitFactor)
+			mergeLimitFactorPreDiv = breakLimitFactorPreDiv = Math.sqrt(newMergeLimitFactor * newBreakLimitFactor) / 256;
+		else {
+			mergeLimitFactorPreDiv = newMergeLimitFactor / 256;
+			breakLimitFactorPreDiv = newBreakLimitFactor / 256;
+		}
+		speedEffectFactor = RenderLimitParams.speedEffectFactor.getDoubleValue();
+	}
 
 	static long packedRegionCoordFromBlockPos(int x, int y, int z) {
 		final int sideShift = renderRegionSideShift, coordShift = renderRegionCoordShift;
@@ -38,27 +61,23 @@ class InstanceUtils {
 		return packedRegionCoordFromBlockPos((int) Math.floor(pos.x), (int) Math.floor(pos.y), (int) Math.floor(pos.z));
 	}
 
-	static int breakLimit(Vec3 camPos, OctreeNode node) {
-		if(reorganizationDistanced) {
-			double distanceSquared = camPos.distanceToSqr(
-				Math.clamp(camPos.x, node.startX, node.startX + node.side),
-				Math.clamp(camPos.y, node.startY, node.startY + node.side),
-				Math.clamp(camPos.z, node.startZ, node.startZ + node.side)
-			);
-			return 1024 + (int)Math.round(distanceSquared / 16);
-		}
-		else return 1024;
+	static int breakLimit(Vec3 camPos, double moveSpeed, OctreeNode node) {
+		double distanceSquared = camPos.distanceToSqr(
+			Math.clamp(camPos.x, node.startX, node.startX + node.side),
+			Math.clamp(camPos.y, node.startY, node.startY + node.side),
+			Math.clamp(camPos.z, node.startZ, node.startZ + node.side)
+		);
+		double raw = breakLimitConstant + Math.round(distanceSquared * breakLimitFactorPreDiv);
+		return (int)Math.max(Math.round(raw / (1 + speedEffectFactor * moveSpeed)), 1);
 	}
 
-	static int mergeLimit(Vec3 camPos, OctreeNode node) {
-		if(reorganizationDistanced) {
-			double distanceSquared = camPos.distanceToSqr(
-				Math.clamp(camPos.x, node.startX, node.startX + node.side),
-				Math.clamp(camPos.y, node.startY, node.startY + node.side),
-				Math.clamp(camPos.z, node.startZ, node.startZ + node.side)
-			);
-			return 64 + (int) Math.round(distanceSquared / 16);
-		}
-		else return 512;
+	static int mergeLimit(Vec3 camPos, double moveSpeed, OctreeNode node) {
+		double distanceSquared = camPos.distanceToSqr(
+			Math.clamp(camPos.x, node.startX, node.startX + node.side),
+			Math.clamp(camPos.y, node.startY, node.startY + node.side),
+			Math.clamp(camPos.z, node.startZ, node.startZ + node.side)
+		);
+		double raw = mergeLimitConstant + Math.round(distanceSquared * mergeLimitFactorPreDiv);
+		return (int)Math.max(Math.round(raw / (1 + speedEffectFactor * moveSpeed)), 1);
 	}
 }

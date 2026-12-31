@@ -1,21 +1,17 @@
 package lpctools.tweaks;
 
 import com.google.common.primitives.Doubles;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import lpctools.generic.GenericUtils;
+import lpctools.generic.async.AsyncUtils;
+import lpctools.generic.async.TaskPriority;
 import lpctools.lpcfymasaapi.Registries;
-import lpctools.lpcfymasaapi.configButtons.UpdateTodo;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanHotkeyConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.ThirdListConfig;
-import lpctools.lpcfymasaapi.interfaces.ILPCConfigReadable;
 import lpctools.lpcfymasaapi.interfaces.ILPCUniqueConfigBase;
-import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import lpctools.mixin.client.accessors.AbstractSoundInstanceAccessor;
 import lpctools.util.Packed;
 import lpctools.util.javaex.QuietAutoCloseable;
@@ -39,7 +35,6 @@ import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.apache.commons.lang3.math.Fraction;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
@@ -322,7 +317,7 @@ public class NoteBlockSignTweaks {
 
 		private ChunkAsyncLoadTask computeNewTask(@Nullable ChunkAsyncLoadTask oldTask, long seq, LevelChunk chunk) {
 			if(oldTask != null) oldTask.cancellableTask.cancel(false);
-			return new ChunkAsyncLoadTask(seq, GenericUtils.runAsync(()-> asyncChunkLoad(seq, chunk, completedChunkLoadTasks)));
+			return new ChunkAsyncLoadTask(seq, AsyncUtils.runAsync(()-> asyncChunkLoad(seq, chunk, completedChunkLoadTasks), TaskPriority.TOOL_ASYNC_TASK));
 		}
 
 		private record ChunkAsyncLoadTask(long taskSeq, CompletableFuture<Void> cancellableTask) {}

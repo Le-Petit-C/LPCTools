@@ -5,7 +5,6 @@ import fi.dy.masa.malilib.hotkeys.KeyAction;
 import lpctools.generic.GenericUtils;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.BooleanConfig;
 import lpctools.lpcfymasaapi.configButtons.transferredConfigs.DoubleConfig;
-import lpctools.lpcfymasaapi.configButtons.transferredConfigs.HotkeyConfig;
 import lpctools.lpcfymasaapi.configButtons.uniqueConfigs.HotkeyThirdListConfig;
 import lpctools.util.inGame.InGameManager;
 import net.minecraft.client.Minecraft;
@@ -28,7 +27,9 @@ public class RayCastTeleport {
 
 	/** 仿照 BlockInteractionEnhancements#setBlockPrefix：qtp 可用且开启偏好时用 qtp，否则回退 tp；都不可用则返回 null */
 	private static @Nullable String teleportPrefix(InGameManager manager) {
-		if(preferQtp.getBooleanValue() && GenericUtils.hasCommand(manager, "qtp", true)) return "qtp";
+		boolean quiet = preferQtp.getBooleanValue();
+		if(quiet && GenericUtils.hasCommand(manager, "qtp", true)) return "qtp";
+		else if(quiet && GenericUtils.hasCommand(manager, "execute silent tp", true)) return "execute silent tp";
 		else if(GenericUtils.hasCommand(manager, "tp", true)) return "tp";
 		else return null;
 	}
@@ -66,7 +67,7 @@ public class RayCastTeleport {
 			}
 			default -> { return true; }
 		}
-		manager.sendCommand(String.format("%s %f %f %f", prefix, location.x, location.y, location.z));
+		manager.trySendCommand(String.format("%s %f %f %f %f %f", prefix, location.x, location.y, location.z, manager.getYRot(), manager.getXRot()));
 		return true;
 	}
 

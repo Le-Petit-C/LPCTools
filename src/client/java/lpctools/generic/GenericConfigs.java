@@ -2,6 +2,7 @@ package lpctools.generic;
 
 import fi.dy.masa.malilib.hotkeys.KeyAction;
 import fi.dy.masa.malilib.hotkeys.KeybindSettings;
+import lpctools.generic.async.AsyncLimitParams;
 import lpctools.lpcfymasaapi.LPCConfigList;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ArrayOptionListConfig;
 import lpctools.lpcfymasaapi.configButtons.derivedConfigs.ConfigOpenGuiConfig;
@@ -71,6 +72,8 @@ public class GenericConfigs {
     static {addConfig(Bypassing.bypassing);}
     public static final FunctionalBlocks functionalBlocks = addConfigEx(l->new FunctionalBlocks(l, "functionalBlocks"));
     public static final BooleanConfig malilibConfigSwitcherParentLostFix = addBooleanConfig("malilibConfigSwitcherParentLostFix", false);
+    static {addConfig(RenderLimitParams.instance);}
+    static {addConfig(AsyncLimitParams.instance);}
     static {listStack.pop();}
     
     private static double detectedUploadBandwidthGBps() {

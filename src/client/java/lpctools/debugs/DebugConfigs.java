@@ -37,7 +37,6 @@ public class DebugConfigs {
     static {listStack.push(debugs);}
     public static final BooleanConfig displayClickSlotArguments = addBooleanConfig("displayClickSlotArguments", false);
     public static final HotkeyConfig keyActDebug = addHotkeyConfig("keyActDebug", "", DebugConfigs::keyActDebugCallback);
-    public static final BooleanConfig showExecuteTime = addBooleanConfig("showExecuteTime", false);
     public static final HotkeyConfig getBlockStateHotkey = addHotkeyConfig("getBlockStateHotkey", "", DebugConfigs::getBlockStateHotkeyCallback);
     public static final BooleanConfig briefBlockState = addBooleanConfig("briefBlockState", true);
     public static final MandelbrotSetRender mandelbrotSetRender = addConfig(new MandelbrotSetRender(debugs));

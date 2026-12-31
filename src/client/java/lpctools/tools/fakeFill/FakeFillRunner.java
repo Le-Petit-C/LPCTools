@@ -4,6 +4,8 @@ import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.*;
 import lpctools.generic.ChunkedTaskInstance;
 import lpctools.generic.UpdateTimer;
+import lpctools.generic.async.AsyncUtils;
+import lpctools.generic.async.TaskPriority;
 import lpctools.lpcfymasaapi.Registries;
 import lpctools.mixin.client.accessors.ClientboundLevelChunkPacketDataAccessor;
 import lpctools.mixin.client.accessors.LevelAccessor;
@@ -25,7 +27,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
-import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +42,6 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState, ClientChunkEvents.Load, ClientChunkEvents.Unload,
@@ -166,12 +166,12 @@ public class FakeFillRunner implements Registries.ClientWorldChunkSetBlockState,
         if (!closed) {
             ClientLevel level = Minecraft.getInstance().level;
             if (level != null) {
-                CompletableFuture.runAsync(()->{
+                AsyncUtils.runAsync(()->{
                     int sectionCount = level.getSectionsCount();
                     PalettedContainerFactory factory = level.palettedContainerFactory();
                     ChunkSnapshot snapshot = snapshotFromPacket(packet, sectionCount, factory);
                     Minecraft.getInstance().execute(()->scheduleInit(snapshot, level, packet, furtherOperation::further));
-                }, Util.backgroundExecutor()).exceptionally(_->{
+                }, TaskPriority.TOOL_ASYNC_TASK).exceptionally(_->{
                     furtherOperation.further(packet);
                     return null;
                 });

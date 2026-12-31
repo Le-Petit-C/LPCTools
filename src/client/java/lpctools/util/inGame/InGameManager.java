@@ -17,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.*;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
@@ -51,6 +52,8 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+
+import static lpctools.generic.GenericConfigs.maxCommandLength;
 
 @SuppressWarnings("UnusedReturnValue")
 public class InGameManager {
@@ -166,5 +169,15 @@ public class InGameManager {
 	}
 	public void setAnvilNameContent(@NotNull AnvilMenu menu, String newName) {
 		if(menu.setItemName(newName)) send(new ServerboundRenameItemPacket(newName));
+	}
+
+	public boolean trySendCommand(String command) {
+		if (command.length() > maxCommandLength.getIntegerValue()) {
+			DataUtils.clientMessage(Component.translatable("lpctools.utils.inGame.operation.commandTooLong", command.length(), maxCommandLength.getIntegerValue()), false);
+			return false;
+		} else {
+			sendCommand(command);
+			return true;
+		}
 	}
 }
