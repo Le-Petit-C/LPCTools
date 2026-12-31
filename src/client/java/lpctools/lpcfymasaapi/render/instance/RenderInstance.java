@@ -188,8 +188,8 @@ public class RenderInstance implements QuietAutoCloseable {
 
 	ArrayList<OctreeNode> joinPrepare() { return preparer.joinPrepare(); }
 
-	void renderPrepare(Vec3 camPos, Frustum frustum, LimitedHeap<OctreeNode> taskHeap) {
-		preparer.startPrepare(takeShapeChanges(), camPos, frustum, taskHeap);
+	void renderPrepare(Vec3 camPos, double moveSpeed, Frustum frustum, LimitedHeap<OctreeNode> taskHeap) {
+		preparer.startPrepare(takeShapeChanges(), camPos, moveSpeed, frustum, taskHeap);
 	}
 
 	Long2ObjectOpenHashMap<ShapeRefList> takeShapeChanges() {

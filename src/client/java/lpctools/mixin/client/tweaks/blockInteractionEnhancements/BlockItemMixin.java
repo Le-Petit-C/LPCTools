@@ -1,4 +1,4 @@
-package lpctools.mixin.client.tweaks.blockReplaceHotkey;
+package lpctools.mixin.client.tweaks.blockInteractionEnhancements;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import lpctools.tweaks.BlockInteractionEnhancements;

@@ -13,14 +13,16 @@ import lpctools.lpcfymasaapi.interfaces.ILPCValueChangeCallback;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.IntSupplier;
+
 import static lpctools.lpcfymasaapi.LPCConfigUtils.warnFailedLoadingConfig;
 
 // TODO 修复reset后text不更新的bug
-public class UniqueIntegerConfig extends LPCUniqueConfigBase implements IConfigInteger {
-    public int intValue, minInteger, maxInteger;
+public class UniqueIntegerConfig extends LPCUniqueConfigBase implements IConfigInteger, IntSupplier {
     public final int defaultInteger;
     public boolean useSlider = false;
     public boolean allowSlider = true;
+    private int intValue, minInteger, maxInteger;
     public UniqueIntegerConfig(@NotNull ILPCConfigReadable parent, @NotNull String nameKey, int defaultInteger, int minInteger, int maxInteger, @Nullable ILPCValueChangeCallback callback) {
         super(parent, nameKey, callback);
         intValue = this.defaultInteger = defaultInteger;
@@ -33,15 +35,16 @@ public class UniqueIntegerConfig extends LPCUniqueConfigBase implements IConfigI
     @Override public int getIntegerValue() {return intValue;}
     @Override public int getDefaultIntegerValue() {return defaultInteger;}
     @Override public void setIntegerValue(int i) {
-        if(i < minInteger) i = minInteger;
-        else if(i > maxInteger) i = maxInteger;
-        if(i != intValue){
+        i = Math.clamp(i, minInteger, maxInteger);
+        if(i != intValue) {
             intValue = i;
             onValueChanged();
         }
     }
     @Override public int getMinIntegerValue() {return minInteger;}
     @Override public int getMaxIntegerValue() {return maxInteger;}
+    public void setMinIntegerValue(int v) { minInteger = v; setIntegerValue(intValue); }
+    public void setMaxIntegerValue(int v) { maxInteger = v; setIntegerValue(intValue); }
     @Override public boolean isModified() {return intValue != defaultInteger;}
     @Override public void resetToDefault() {setIntegerValue(defaultInteger);}
     @Override public String getDefaultStringValue() {return String.valueOf(defaultInteger);}
@@ -91,4 +94,6 @@ public class UniqueIntegerConfig extends LPCUniqueConfigBase implements IConfigI
         warnFailedLoadingConfig(this, element);
         return new UpdateTodo();
     }
+
+    @Override public int getAsInt() { return getIntegerValue(); }
 }

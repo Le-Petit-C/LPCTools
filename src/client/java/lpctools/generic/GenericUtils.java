@@ -1,20 +1,15 @@
 package lpctools.generic;
 
+import com.mojang.brigadier.tree.CommandNode;
 import lpctools.util.AlgorithmUtils;
 import lpctools.util.data.minecraft.MutableAABB;
 import lpctools.util.inGame.InGameManager;
 import net.minecraft.server.permissions.Permissions;
-import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
@@ -24,9 +19,7 @@ import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
-import static lpctools.debugs.DebugConfigs.*;
 import static lpctools.generic.GenericConfigs.*;
-import static lpctools.util.DataUtils.*;
 
 public class GenericUtils {
     public static class MobSpawnTest {
@@ -71,36 +64,26 @@ public class GenericUtils {
         return steppedBlock.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP, SupportType.FULL);
     }
 
-    @Contract("_->param1")
-    private static <T> CompletableFuture<T> asyncTest(CompletableFuture<T> future){
-        if(!showExecuteTime.getAsBoolean()) return future;
-        if(runnableCount.getAndAdd(1) == 0)
-            executeStartMillis = System.currentTimeMillis();
-        future.whenComplete((_, _)->{
-            boolean notifyPlayer = runnableCount.getAndAdd(-1) == 0;
-            if(notifyPlayer) clientMessage("Task done. Took "
-                + (System.currentTimeMillis() - executeStartMillis)
-                + " millis.", false);
-        });
-        return future;
-    }
-
-    public static Executor getExecutor() { return Util.backgroundExecutor(); }
-    public static CompletableFuture<Void> runAsync(Runnable runnable) {
-        return asyncTest(CompletableFuture.runAsync(runnable, getExecutor()));
-    }
-    public static <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier){
-        return asyncTest(CompletableFuture.supplyAsync(supplier, getExecutor()));
-    }
-
-    public static boolean hasCommand(InGameManager manager, String commandWord, boolean needCreative) {
+    public static boolean hasCommand(InGameManager manager, String[] commandWords, boolean needCreative) {
         if(needCreative && !manager.player.isCreative()) return false;
         return switch (hasCommandMethod.get()) {
-            case COMMAND_TREE -> manager.getCommands().getRoot().getChild(commandWord) != null;
+            case COMMAND_TREE -> hasCommandByTree(manager, commandWords);
             case PERMISSION -> manager.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
         };
     }
 
-    private static final AtomicInteger runnableCount = new AtomicInteger();
-    private static long executeStartMillis;
+    public static boolean hasCommand(InGameManager manager, String commandWords, boolean needCreative) {
+        return hasCommand(manager, commandWords.split(" "), needCreative);
+    }
+
+    public static boolean hasCommandByTree(InGameManager manager, String[] commandWords) {
+        CommandNode<?> node = manager.getCommands().getRoot();
+        for(var name : commandWords) {
+            node = node.getChild(name);
+            if(node == null) return false;
+            while (node.getRedirect() instanceof CommandNode<?> redirected)
+                node = redirected;
+        }
+        return true;
+    }
 }
