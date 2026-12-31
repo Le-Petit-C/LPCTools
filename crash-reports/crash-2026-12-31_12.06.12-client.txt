@@ -1,0 +1,243 @@
+---- Minecraft Crash Report ----
+// Why did you do that?
+
+Time: 2026-12-31 12:06:12
+Description: Unexpected error
+
+java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf.removeShape(OctreeLeaf.java:246)
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf.updateAsync(OctreeLeaf.java:262)
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf$1.get(OctreeLeaf.java:82)
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf$1.get(OctreeLeaf.java:80)
+	at knot//lpctools.generic.async.AsyncUtils.lambda$supplyAsync$0(AsyncUtils.java:26)
+	at knot//lpctools.generic.async.TaskPriority.chooseTaskAndExecute(TaskPriority.java:49)
+	at java.base/java.util.concurrent.ForkJoinTask$RunnableExecuteAction.compute(ForkJoinTask.java:1750)
+	at java.base/java.util.concurrent.ForkJoinTask$RunnableExecuteAction.compute(ForkJoinTask.java:1742)
+	at java.base/java.util.concurrent.ForkJoinTask$InterruptibleTask.exec(ForkJoinTask.java:1659)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec$$$capture(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf.removeShape(OctreeLeaf.java:246)
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf.updateAsync(OctreeLeaf.java:262)
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf$1.get(OctreeLeaf.java:82)
+	at knot//lpctools.lpcfymasaapi.render.instance.OctreeLeaf$1.get(OctreeLeaf.java:80)
+	at knot//lpctools.generic.async.AsyncUtils.lambda$supplyAsync$0(AsyncUtils.java:26)
+	at knot//lpctools.generic.async.TaskPriority.chooseTaskAndExecute(TaskPriority.java:49)
+
+-- Uptime --
+Details:
+	JVM uptime: 66.465s
+	Wall uptime: 41.366s
+	High-res time: 40.697s
+	Client ticks: 495 ticks / 24.750s
+Stacktrace:
+	at knot//net.minecraft.client.Minecraft.fillReport(Minecraft.java:2525)
+	at knot//net.minecraft.client.Minecraft.emergencySaveAndCrash(Minecraft.java:971)
+	at knot//net.minecraft.client.Minecraft.run(Minecraft.java:953)
+	at knot//net.minecraft.client.main.Main.main(Main.java:277)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
+
+-- Window --
+Details:
+	Error section: Post render
+
+-- Affected level --
+Details:
+	All players: 1 total; LocalPlayer{name=Player472, id=72, pos=(12.180653, 70.491151, -79.217373), mode=CREATIVE, permission=owner}
+	Chunk stats: 961, 640
+	Level dimension: minecraft:overworld
+	Level time: 166564 game time, 166564 day time
+	Level spawn location: World: (-176,64,-16), Section: (at 0,0,0 in -11,4,-1; chunk contains blocks -176,-64,-16 to -161,319,-1), Region: (-1,-1; contains chunks -32,-32 to -1,-1, blocks -512,-64,-512 to -1,319,-1)
+	Server brand: fabric
+	Server type: Integrated singleplayer server
+	Tracked entity count: 113
+	Client weather: Raining: false, thundering: false
+
+-- Last reload --
+Details:
+	Reload number: 1
+	Reload reason: initial
+	Finished: Yes
+	Packs: vanilla, vanilla, com_viaversion_viaaprilfools-common, com_viaversion_viabackwards-common, com_viaversion_viaversion-common, conditional-mixin, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-creative-tab-api-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-debug-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-key-mapping-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v3, fabric-menu-api-v1, fabric-message-api-v1, fabric-mod-protocol-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-permission-api-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, immediatelyfast, lpctools, malilib, minihud, modmenu, net_raphimc_vialegacy, placeholder-api, spark, viafabricplus, xaerolib, xaerominimap, xaeroworldmap
+
+-- System Details --
+Details:
+	Minecraft Version: 26.3
+	Minecraft Version ID: 26.3
+	Operating System: Windows 11 (amd64) version 10.0
+	Java Version: 25.0.2, Azul Systems, Inc.
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode, sharing), Azul Systems, Inc.
+	Memory: 387912648 bytes (369 MiB) / 2478833664 bytes (2364 MiB) up to 8518631424 bytes (8124 MiB)
+	Memory (heap): init: 508MiB, used: 1988MiB, committed: 2364MiB, max: 8124MiB
+	Memory (non-heap): init: 007MiB, used: 337MiB, committed: 341MiB, max: 000MiB
+	CPUs: 20
+	Processor Vendor: GenuineIntel
+	Processor Name: 13th Gen Intel(R) Core(TM) i5-13500HX
+	Identifier: Intel64 Family 6 Model 191 Stepping 2
+	Microarchitecture: unknown
+	Frequency (GHz): 2.69
+	Number of physical packages: 1
+	Number of physical CPUs: 14
+	Number of logical CPUs: 20
+	Graphics card #0 name: Intel(R) UHD Graphics
+	Graphics card #0 vendor: Intel Corporation
+	Graphics card #0 VRAM (MiB): 2048.00
+	Graphics card #0 deviceId: VideoController1
+	Graphics card #0 versionInfo: 32.0.101.7088
+	Graphics card #1 name: NVIDIA GeForce RTX 4060 Laptop GPU
+	Graphics card #1 vendor: NVIDIA
+	Graphics card #1 VRAM (MiB): 8188.00
+	Graphics card #1 deviceId: VideoController2
+	Graphics card #1 versionInfo: 32.0.15.9174
+	Memory slot #0 capacity (MiB): 16384.00
+	Memory slot #0 clockSpeed (GHz): 4.80
+	Memory slot #0 type: DDR5
+	Memory slot #1 capacity (MiB): 16384.00
+	Memory slot #1 clockSpeed (GHz): 4.80
+	Memory slot #1 type: DDR5
+	Virtual memory max (MiB): 48871.87
+	Virtual memory used (MiB): 41033.90
+	Swap memory total (MiB): 16384.00
+	Swap memory used (MiB): 1585.26
+	Space in storage for jna.tmpdir (MiB): <path not set>
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): <path not set>
+	Space in storage for io.netty.native.workdir (MiB): <path not set>
+	Space in storage for java.io.tmpdir (MiB): available: 44277.79, total: 271114.00
+	Space in storage for workdir (MiB): available: 58763.01, total: 307200.00
+	Operating System Version: Microsoft Windows 11 (Home) build 26300
+	Process Elevated: false
+	Process Loads: Uptime: 66s, user: 305s (463.09%), kernel: 39s (58.91%), total: 344s (521.99%)
+	Process Virtual Size (MiB): 965.05
+	Process Resident Size (MiB): 3844.53
+	JVM Flags: 1 total; -XX:StackShadowPages=32
+	Debug Flags: 0 total; 
+	Fabric Mods: 
+		fabric-advancement-api-v1: Fabric Advancement API (v1) 1.0.4+12f409e25d
+		fabric-api: Fabric API 0.169.0+26.3
+		fabric-api-base: Fabric API Base 2.1.1+83db0abb5d
+		fabric-api-lookup-api-v1: Fabric API Lookup API (v1) 2.0.27+3434d6d95d
+		fabric-biome-api-v1: Fabric Biome API (v1) 20.2.3+423307765d
+		fabric-block-api-v1: Fabric Block API (v1) 3.1.3+12f409e25d
+		fabric-block-getter-api-v2: Fabric BlockGetter API (v2) 2.0.12+ac417a8a5d
+		fabric-client-gametest-api-v1: Fabric Client Game Test API (v1) 6.0.15+131f8d475d
+		fabric-command-api-v2: Fabric Command API (v2) 3.1.5+12f409e25d
+		fabric-content-registries-v0: Fabric Content Registries (v0) 15.0.10+74ed1ea55d
+		fabric-convention-tags-v2: Fabric Convention Tags (v2) 4.10.8+187b64905d
+		fabric-crash-report-info-v1: Fabric Crash Report Info (v1) 1.0.9+fcdff87f5d
+		fabric-creative-tab-api-v1: Fabric Creative Tab API (v1) 5.0.25+12f409e25d
+		fabric-data-attachment-api-v1: Fabric Data Attachment API (v1) 2.2.38+af2d4d095d
+		fabric-data-generation-api-v1: Fabric Data Generation API (v1) 27.4.6+187b64905d
+		fabric-debug-api-v1: Fabric Debug API (v1) 1.0.8+5af7744b5d
+		fabric-dimensions-v1: Fabric Dimensions API (v1) 5.1.23+12f409e25d
+		fabric-entity-events-v1: Fabric Entity Events (v1) 6.0.7+12f409e25d
+		fabric-events-interaction-v0: Fabric Events Interaction (v0) 5.3.13+12f409e25d
+		fabric-game-rule-api-v1: Fabric Game Rule API (v1) 4.0.13+3434d6d95d
+		fabric-gametest-api-v1: Fabric Game Test API (v1) 4.0.39+3434d6d95d
+		fabric-item-api-v1: Fabric Item API (v1) 14.8.4+12f409e25d
+		fabric-key-mapping-api-v1: Fabric Key Mapping API (v1) 2.1.2+eef706a05d
+		fabric-lifecycle-events-v1: Fabric Lifecycle Events (v1) 4.1.12+12f409e25d
+		fabric-loot-api-v3: Fabric Loot API (v3) 4.0.12+12f409e25d
+		fabric-menu-api-v1: Fabric Menu API (v1) 2.0.34+ed66f0a35d
+		fabric-message-api-v1: Fabric Message API (v1) 7.1.3+12f409e25d
+		fabric-mod-protocol-api-v1: Fabric Mod Protocol API (v1) 1.0.2+35b73b605d
+		fabric-model-loading-api-v1: Fabric Model Loading API (v1) 8.1.4+54bb04825d
+		fabric-networking-api-v1: Fabric Networking API (v1) 6.4.4+12f409e25d
+		fabric-object-builder-api-v1: Fabric Object Builder API (v1) 24.1.16+12f409e25d
+		fabric-particles-v1: Fabric Particles (v1) 5.0.31+12f409e25d
+		fabric-permission-api-v1: Fabric Permission API (v1) 1.0.11+fcdff87f5d
+		fabric-recipe-api-v1: Fabric Recipe API (v1) 10.0.15+12f409e25d
+		fabric-registry-sync-v0: Fabric Registry Sync (v0) 8.0.8+12f409e25d
+		fabric-renderer-api-v1: Fabric Renderer API (v1) 17.0.22+79385d0b5d
+		fabric-renderer-indigo: Fabric Renderer - Indigo 9.1.30+b9d63e335d
+		fabric-rendering-fluids-v1: Fabric Rendering Fluids (v1) 6.0.9+3434d6d95d
+		fabric-rendering-v1: Fabric Rendering (v1) 27.3.4+12f409e25d
+		fabric-resource-conditions-api-v1: Fabric Resource Conditions API (v1) 6.2.3+fd3b1d565d
+		fabric-resource-loader-v0: Fabric Resource Loader (v0) 3.3.30+4fc5413f5d
+		fabric-resource-loader-v1: Fabric Resource Loader (v1) 3.1.3+67333dbc5d
+		fabric-screen-api-v1: Fabric Screen API (v1) 5.2.7+12f409e25d
+		fabric-serialization-api-v1: Fabric Serialization API (v1) 2.0.10+bb0d41e65d
+		fabric-sound-api-v1: Fabric Sound API (v1) 2.0.9+3434d6d95d
+		fabric-tag-api-v1: Fabric Tag API (v1) 2.1.14+fcdff87f5d
+		fabric-transfer-api-v1: Fabric Transfer API (v1) 8.0.30+c8357e785d
+		fabric-transitive-access-wideners-v1: Fabric Transitive Access Wideners (v1) 8.1.19+e2f63d3e5d
+		fabricloader: Fabric Loader 0.19.5
+		immediatelyfast: ImmediatelyFast 1.17.1+26.3
+		java: OpenJDK 64-Bit Server VM 25
+		lpctools: LPCTools 0.6.2+mc26.3+simpmc0.0.8+d30da0e4
+		malilib: MaLiLib 0.30.3
+			conditional-mixin: conditional mixin 0.6.4
+		minecraft: Minecraft 26.3
+		minihud: MiniHUD 0.41.3
+		mixinextras: MixinExtras 0.5.5
+		modmenu: Mod Menu 21.0.3
+		placeholder-api: Placeholder API 3.2.0+26.3
+		spark: spark 1.10.199
+			fabric-permissions-api-v0: fabric-permissions-api 0.7.0
+		viafabricplus: ViaFabricPlus 5.1.4
+			com_seedfinding_mc_biome: mc_biome 1.171.1
+			com_seedfinding_mc_core: mc_core 1.210.0
+			com_seedfinding_mc_math: mc_math 1.171.0
+			com_seedfinding_mc_noise: mc_noise 1.171.1
+			com_seedfinding_mc_seed: mc_seed 1.171.2
+			com_viaversion_viaaprilfools-common: viaaprilfools-common 4.2.4
+			com_viaversion_viabackwards-common: viabackwards-common 5.12.3
+			com_viaversion_viaversion-common: viaversion-common 5.12.3
+			de_florianreuth_classic4j: classic4j 2.3.1
+			net_lenni0451_commons_unchecked: unchecked 1.9.2
+			net_lenni0451_reflect: Reflect 1.6.4
+			net_raphimc_vialegacy: ViaLegacy 3.1.1-SNAPSHOT
+			viafabricplus-api: ViaFabricPlus API 5.1.4
+		xaerominimap: Xaero's Minimap 26.6.3
+		xaeroworldmap: Xaero's World Map 1.47.3
+			xaerolib: XaeroLib 1.8.11
+	Launched Version: Fabric
+	Backend library: LWJGL version 3.4.3-snapshot
+	Window size: 1920x1111
+	Surface Info: IMMEDIATE, 1920 x 1111
+	SDL Platform: Windows
+	Graphics Device: NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2
+	Graphics Backend: OpenGL
+	Graphics Vendor: NVIDIA Corporation
+	Graphics Drivers: 3.3.0 NVIDIA 591.74
+	Graphics Device Extensions: GL_ARB_multi_draw_indirect, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	Graphics Device Type: OTHER
+	Graphics Device Features: DeviceFeatures[wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=true, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=false]
+	GL debug messages: 
+	Is Modded: Definitely; Client brand changed to 'fabric'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 12/12 chunks
+	Narrator config: OFF
+	Narrator status: true
+	Resource Packs: vanilla, com_viaversion_viaaprilfools-common, com_viaversion_viabackwards-common, com_viaversion_viaversion-common, conditional-mixin, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-creative-tab-api-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-debug-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-key-mapping-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v3, fabric-menu-api-v1, fabric-message-api-v1, fabric-mod-protocol-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-permission-api-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, immediatelyfast, lpctools, malilib, minihud, modmenu, net_raphimc_vialegacy, placeholder-api, spark (incompatible), viafabricplus, xaerolib (incompatible), xaerominimap (incompatible), xaeroworldmap (incompatible)
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: zh_cn
+	Locale: zh_CN
+	System encoding: GBK
+	File encoding: UTF-8
+	CPU: 20x 13th Gen Intel(R) Core(TM) i5-13500HX
+	Server Running: true
+	Player Count: 1 / 8; [ServerPlayer['Player472'/72, l='ServerLevel[26.3]', x=12.18, y=70.49, z=-79.22]]
+	Active Data Packs: vanilla, fabric-convention-tags-v2, fabric-gametest-api-v1
+	Available Data Packs: fabric-convention-tags-v2, fabric-gametest-api-v1, minecart_improvements, redstone_experiments, trade_rebalance, vanilla
+	Enabled Feature Flags: minecraft:vanilla
+	World Generation: Stable
+	World Seed: -8684010305538908761
+	Suppressed Exceptions: ~~NONE~~
+	Type: Integrated Server
+	Is Modded: Definitely; Client brand changed to 'fabric'; Server brand changed to 'fabric'
+	Launched Version: Fabric
