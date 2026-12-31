@@ -67,7 +67,7 @@ public class RayCastTeleport {
 			}
 			default -> { return true; }
 		}
-		manager.trySendCommand(String.format("%s @s %f %f %f %f %f", prefix, location.x, location.y, location.z, manager.getYRot(), manager.getXRot()));
+		manager.trySendCommand(String.format("%s @s %f %f %f %f %f", prefix, location.x, location.y, location.z, manager.getYRotRaw(), manager.getXRotRaw()));
 		return true;
 	}
 
